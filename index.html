@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>3D浮遊メモ</title>
+  <link rel="stylesheet" href="style.css">
+<link type="text/css" rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+  <canvas id="starCanvas"></canvas>
+
+  <button id="toggleSidebarBtn">≡ メモ一覧</button>
+
+  <button id="searchTriggerBtn">検索</button>
+
+  <div id="searchBarOverlay">
+    <div class="search-bar-inner">
+      <input type="text" id="searchInput" placeholder="単語を検索...">
+      <select id="searchTarget">
+        <option value="both">両方</option>
+        <option value="title">タイトル</option>
+        <option value="detail">詳細</option>
+      </select>
+      <button id="closeSearchBtn">×</button>
+    </div>
+    <div id="searchResultsLayer"></div>
+  </div>
+
+  <aside id="sidebar">
+    <div class="sidebar-header">
+      <span class="sidebar-title">整理・一覧 (<span id="memoCountBadge">0</span>/50)</span>
+      <button id="closeSidebarBtn">×</button>
+    </div>
+
+    <div class="sidebar-controls">
+      <button id="addRootFolderBtn">＋ フォルダ作成</button>
+      <button id="filterBookmarkBtn">☆ お気に入りのみ</button>
+    </div>
+
+    <div class="folder-tree-container" id="folderTree"></div>
+  </aside>
+
+  <div id="folderDeleteModal">
+    <div class="modal-card">
+      <div class="modal-title" id="deleteModalTitle">フォルダを削除しますか</div>
+      <p class="modal-desc">フォルダ内のメモとサブフォルダの扱いを選択してください。</p>
+      <div class="modal-actions">
+        <button id="modalMoveToUnclassifiedBtn">未分類に戻して削除</button>
+        <button id="modalDeleteAllBtn">中身のメモも削除</button>
+        <button id="modalCancelBtn">キャンセル</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="hint">背景ドラッグで回転 / クリックでカメラ移動 / ダブルクリックで削除</div>
+  <button id="closeFocusBtn">元の空間に戻る</button>
+  <div id="emptyMessage">メモを浮かばせる</div>
+
+  <div id="detailOverlay">
+    <div id="detailViewMode">
+      <div class="detail-header">
+        <div class="detail-header-actions">
+          <button id="detailBookmarkBtn" class="star-btn" title="ブックマーク">☆</button>
+          <button id="editDetailBtn">編集</button>
+        </div>
+      </div>
+      <div id="detailBody"></div>
+    </div>
+
+    <div id="detailEditMode">
+      <input type="text" id="editTitleInput" placeholder="タイトルを入力...">
+      <textarea id="editBodyInput" maxlength="1000" placeholder="詳細を入力（最大1000文字）..."></textarea>
+      <div class="edit-footer">
+        <div class="detail-counter"><span id="editDetailCount">0</span> / 1000</div>
+        <div class="edit-actions">
+          <button id="cancelEditBtn">キャンセル</button>
+          <button id="saveEditBtn">保存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="input-area">
+    <div class="detail-panel" id="detailPanel">
+      <textarea id="detailInput" maxlength="1000" placeholder="詳細を入力（最大1000文字）..."></textarea>
+      <div class="detail-counter"><span id="detailCount">0</span> / 1000</div>
+    </div>
+    <div class="input-row">
+      <input type="text" id="memoInput" placeholder="メモを入力...">
+      <button id="toggleDetailBtn">＋詳細を書く</button>
+      <button id="addBtn">浮かべる</button>
+    </div>
+  </div>
+
+  <div class="scene" id="scene">
+    <div class="sphere" id="sphere"></div>
+  </div>
+  <script src="script.js"></script>
+<script type="text/javascript" src="js/script.js"></script>
+</body>
+</html>
