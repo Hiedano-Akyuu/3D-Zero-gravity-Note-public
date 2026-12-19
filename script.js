@@ -4,18 +4,24 @@ const sphere = document.getElementById('sphere');
 const closeFocusBtn = document.getElementById('closeFocusBtn');
 const emptyMessage = document.getElementById('emptyMessage');
 const starCanvas = document.getElementById('starCanvas');
+const hintEl = document.getElementById('hint');
+const inputArea = document.getElementById('inputArea');
 
+const langSelect = document.getElementById('langSelect');
 const toggleDetailBtn = document.getElementById('toggleDetailBtn');
 const detailPanel = document.getElementById('detailPanel');
 const detailInput = document.getElementById('detailInput');
 const detailCount = document.getElementById('detailCount');
 
+const focusLayer = document.getElementById('focusLayer');
+const focusedTitleDisplay = document.getElementById('focusedTitleDisplay');
 const detailOverlay = document.getElementById('detailOverlay');
 const detailViewMode = document.getElementById('detailViewMode');
 const detailEditMode = document.getElementById('detailEditMode');
 const detailBody = document.getElementById('detailBody');
 const detailBookmarkBtn = document.getElementById('detailBookmarkBtn');
 const editDetailBtn = document.getElementById('editDetailBtn');
+const deleteMemoBtn = document.getElementById('deleteMemoBtn');
 const editTitleInput = document.getElementById('editTitleInput');
 const editBodyInput = document.getElementById('editBodyInput');
 const editDetailCount = document.getElementById('editDetailCount');
@@ -25,6 +31,7 @@ const saveEditBtn = document.getElementById('saveEditBtn');
 const toggleSidebarBtn = document.getElementById('toggleSidebarBtn');
 const closeSidebarBtn = document.getElementById('closeSidebarBtn');
 const sidebar = document.getElementById('sidebar');
+const sidebarTitleText = document.getElementById('sidebarTitleText');
 const memoCountBadge = document.getElementById('memoCountBadge');
 const addRootFolderBtn = document.getElementById('addRootFolderBtn');
 const filterBookmarkBtn = document.getElementById('filterBookmarkBtn');
@@ -38,23 +45,183 @@ const closeSearchBtn = document.getElementById('closeSearchBtn');
 
 const folderDeleteModal = document.getElementById('folderDeleteModal');
 const deleteModalTitle = document.getElementById('deleteModalTitle');
+const deleteModalDesc = document.getElementById('deleteModalDesc');
 const modalMoveToUnclassifiedBtn = document.getElementById('modalMoveToUnclassifiedBtn');
 const modalDeleteAllBtn = document.getElementById('modalDeleteAllBtn');
 const modalCancelBtn = document.getElementById('modalCancelBtn');
 
+const trashConfirmModal = document.getElementById('trashConfirmModal');
+const trashModalTitle = document.getElementById('trashModalTitle');
+const trashModalDesc = document.getElementById('trashModalDesc');
+const trashConfirmYesBtn = document.getElementById('trashConfirmYesBtn');
+const trashConfirmNoBtn = document.getElementById('trashConfirmNoBtn');
+
 if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) {
-  console.error('HTMLの必須要素が見つかりません。');
+  console.error('Required HTML elements not found.');
 } else {
   const ctx = starCanvas.getContext('2d');
   const STORAGE_KEY = 'sphere_memos_v1';
   const FOLDER_KEY = 'sphere_folders_v1';
-  const MAX_MEMOS = 50;
+  const LANG_KEY = 'sphere_lang_v1';
+  const MAX_MEMOS = 100;
+  const MAX_DETAIL = 10000;
+
+  const I18N = {
+    ja: {
+      menuBtn: '≡ メモ一覧',
+      searchBtn: '検索',
+      searchPlaceholder: '単語を検索...',
+      searchBoth: '両方',
+      searchTitle: 'タイトル',
+      searchDetail: '詳細',
+      sidebarTitle: '整理・一覧',
+      addFolder: '＋ フォルダ作成',
+      favOff: '☆ お気に入りのみ',
+      favOn: '★ お気に入りのみ',
+      unclassified: '未分類',
+      trash: 'ゴミ箱',
+      restore: '復元',
+      permDelete: '完全削除',
+      deleteBtn: '削除',
+      editBtn: '編集',
+      addDetailBtn: '詳細を追加',
+      saveBtn: '保存',
+      cancelBtn: 'キャンセル',
+      confirmBtn: '決定',
+      shortCancel: '取消',
+      hint: '背景ドラッグで回転 / タップでズーム',
+      closeFocus: '元の空間に戻る',
+      emptyMsg: 'メモを浮かばせる',
+      memoPlaceholder: 'メモを入力...',
+      memoFullPlaceholder: '上限（100個）に達しました',
+      detailPlaceholder: '詳細を入力（最大10000文字）...',
+      editTitlePlaceholder: 'タイトルを入力...',
+      openDetailInput: '＋詳細を書く',
+      closeDetailInput: '詳細を閉じる',
+      addBtn: '浮かべる',
+      folderPlaceholder: 'フォルダ名...',
+      subFolderPlaceholder: 'サブフォルダ名...',
+      newFolderPlaceholder: '新しいフォルダ名...',
+      folderDeleteTitle: 'を削除しますか',
+      folderDeleteDesc: 'フォルダ内のメモとサブフォルダの扱いを選択してください。',
+      moveToUnclassified: '未分類に戻して削除',
+      deleteAllInFolder: '中身のメモをゴミ箱へ移動',
+      trashConfirmTitle: '完全に削除しますか',
+      trashConfirmDesc: 'この操作は取り消せません。',
+      bookmarkTitle: 'ブックマーク',
+      addSubTitle: 'サブフォルダ作成',
+      renameTitle: '名前変更'
+    },
+    en: {
+      menuBtn: '≡ Memos',
+      searchBtn: 'Search',
+      searchPlaceholder: 'Search keywords...',
+      searchBoth: 'Both',
+      searchTitle: 'Title',
+      searchDetail: 'Detail',
+      sidebarTitle: 'Organize',
+      addFolder: '+ New Folder',
+      favOff: '☆ Favorites',
+      favOn: '★ Favorites',
+      unclassified: 'Unclassified',
+      trash: 'Trash',
+      restore: 'Restore',
+      permDelete: 'Delete',
+      deleteBtn: 'Delete',
+      editBtn: 'Edit',
+      addDetailBtn: 'Add Detail',
+      saveBtn: 'Save',
+      cancelBtn: 'Cancel',
+      confirmBtn: 'OK',
+      shortCancel: 'Cancel',
+      hint: 'Drag background to rotate / Tap to zoom',
+      closeFocus: 'Back to space',
+      emptyMsg: 'Float your first memo',
+      memoPlaceholder: 'Enter a memo...',
+      memoFullPlaceholder: 'Limit reached (100)',
+      detailPlaceholder: 'Enter detail (up to 10,000 chars)...',
+      editTitlePlaceholder: 'Enter title...',
+      openDetailInput: '+ Detail',
+      closeDetailInput: 'Close detail',
+      addBtn: 'Float',
+      folderPlaceholder: 'Folder name...',
+      subFolderPlaceholder: 'Subfolder name...',
+      newFolderPlaceholder: 'New folder name...',
+      folderDeleteTitle: ' - Delete this folder?',
+      folderDeleteDesc: 'Choose what to do with memos and subfolders inside.',
+      moveToUnclassified: 'Move to Unclassified & delete',
+      deleteAllInFolder: 'Move memos inside to Trash',
+      trashConfirmTitle: 'Delete permanently?',
+      trashConfirmDesc: 'This action cannot be undone.',
+      bookmarkTitle: 'Bookmark',
+      addSubTitle: 'Add subfolder',
+      renameTitle: 'Rename'
+    },
+    zh: {
+      menuBtn: '≡ 备忘录',
+      searchBtn: '搜索',
+      searchPlaceholder: '输入关键词搜索...',
+      searchBoth: '全部',
+      searchTitle: '标题',
+      searchDetail: '详情',
+      sidebarTitle: '整理与列表',
+      addFolder: '＋ 新建文件夹',
+      favOff: '☆ 仅看收藏',
+      favOn: '★ 仅看收藏',
+      unclassified: '未分类',
+      trash: '回收站',
+      restore: '恢复',
+      permDelete: '彻底删除',
+      deleteBtn: '删除',
+      editBtn: '编辑',
+      addDetailBtn: '添加详情',
+      saveBtn: '保存',
+      cancelBtn: '取消',
+      confirmBtn: '确定',
+      shortCancel: '取消',
+      hint: '拖动背景旋转 / 点击文字放大',
+      closeFocus: '返回星空',
+      emptyMsg: '添加第一条悬浮备忘录',
+      memoPlaceholder: '输入备忘录...',
+      memoFullPlaceholder: '已达上限（100条）',
+      detailPlaceholder: '输入详情（最多10000字）...',
+      editTitlePlaceholder: '输入标题...',
+      openDetailInput: '＋写详情',
+      closeDetailInput: '收起详情',
+      addBtn: '悬浮',
+      folderPlaceholder: '文件夹名称...',
+      subFolderPlaceholder: '子文件夹名称...',
+      newFolderPlaceholder: '新文件夹名称...',
+      folderDeleteTitle: '：确定删除此文件夹吗',
+      folderDeleteDesc: '请选择如何处理其中的备忘录和子文件夹。',
+      moveToUnclassified: '移至未分类并删除',
+      deleteAllInFolder: '将其中内容移至回收站',
+      trashConfirmTitle: '确定彻底删除吗',
+      trashConfirmDesc: '此操作无法撤销。',
+      bookmarkTitle: '收藏',
+      addSubTitle: '新建子文件夹',
+      renameTitle: '重命名'
+    }
+  };
+
+  let currentLang = 'ja';
+  try {
+    const savedLang = localStorage.getItem(LANG_KEY);
+    if (savedLang === 'en' || savedLang === 'ja' || savedLang === 'zh') currentLang = savedLang;
+  } catch (e) {}
+  langSelect.value = currentLang;
+
+  function t(key) {
+    return (I18N[currentLang] && I18N[currentLang][key]) || I18N.ja[key] || key;
+  }
 
   const memos = [];
   let folders = [];
+  const collapsedFolders = new Set();
+  let trashCollapsed = true;
   const stars = [];
   const STAR_COUNT = 110;
-  let maxRadius = 260;
+  let maxRadius = 280;
 
   let rotateX = 0;
   let rotateY = 0;
@@ -78,10 +245,72 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
   let searchMode = 'both';
   let bookmarkOnly = false;
   let pendingDeleteFolderId = null;
+  let pendingTrashDeleteMemo = null;
   let flyingElements = [];
+  let flightRafId = null;
   let inlineFolderMode = null;
   let draggedMemoIndex = null;
   let isMemoDragging = false;
+
+  function isInteractiveUI(target) {
+    if (!target || !target.closest) return false;
+    return Boolean(
+      target.closest('.input-area') ||
+      target.closest('#focusLayer') ||
+      target.closest('#sidebar') ||
+      target.closest('#searchBarOverlay') ||
+      target.closest('#folderDeleteModal') ||
+      target.closest('#trashConfirmModal') ||
+      target.closest('#topRightControls') ||
+      target.closest('#toggleSidebarBtn') ||
+      target.closest('#closeFocusBtn') ||
+      target.tagName === 'BUTTON' ||
+      target.tagName === 'SELECT'
+    );
+  }
+
+  function applyLanguage() {
+    document.documentElement.lang = currentLang;
+    toggleSidebarBtn.textContent = t('menuBtn');
+    searchTriggerBtn.textContent = t('searchBtn');
+    searchInput.placeholder = t('searchPlaceholder');
+    searchTarget.options[0].textContent = t('searchBoth');
+    searchTarget.options[1].textContent = t('searchTitle');
+    searchTarget.options[2].textContent = t('searchDetail');
+    sidebarTitleText.textContent = t('sidebarTitle');
+    addRootFolderBtn.textContent = t('addFolder');
+    filterBookmarkBtn.textContent = bookmarkOnly ? t('favOn') : t('favOff');
+    deleteModalDesc.textContent = t('folderDeleteDesc');
+    modalMoveToUnclassifiedBtn.textContent = t('moveToUnclassified');
+    modalDeleteAllBtn.textContent = t('deleteAllInFolder');
+    modalCancelBtn.textContent = t('cancelBtn');
+    trashModalTitle.textContent = t('trashConfirmTitle');
+    trashModalDesc.textContent = t('trashConfirmDesc');
+    trashConfirmYesBtn.textContent = t('permDelete');
+    trashConfirmNoBtn.textContent = t('cancelBtn');
+    hintEl.textContent = t('hint');
+    closeFocusBtn.textContent = t('closeFocus');
+    emptyMessage.textContent = t('emptyMsg');
+    detailInput.placeholder = t('detailPlaceholder');
+    editTitleInput.placeholder = t('editTitlePlaceholder');
+    editBodyInput.placeholder = t('detailPlaceholder');
+    cancelEditBtn.textContent = t('cancelBtn');
+    saveEditBtn.textContent = t('saveBtn');
+    addBtn.textContent = t('addBtn');
+    detailBookmarkBtn.title = t('bookmarkTitle');
+    deleteMemoBtn.textContent = t('deleteBtn');
+    toggleDetailBtn.textContent = detailPanel.classList.contains('open') ? t('closeDetailInput') : t('openDetailInput');
+    if (focusedMemo) updateDetailUI(focusedMemo);
+    updateUI();
+  }
+
+  langSelect.addEventListener('change', (e) => {
+    e.stopPropagation();
+    const val = langSelect.value;
+    currentLang = (val === 'en' || val === 'zh') ? val : 'ja';
+    try { localStorage.setItem(LANG_KEY, currentLang); } catch (err) {}
+    applyLanguage();
+  });
 
   function generateId(prefix) {
     return prefix + '_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
@@ -93,11 +322,12 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
         text: m.text,
         detail: m.detail || '',
         bookmarked: Boolean(m.bookmarked),
-        folderId: m.folderId || null
+        folderId: m.folderId || null,
+        trashed: Boolean(m.trashed)
       }));
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     } catch (err) {
-      console.error('メモ保存エラー:', err);
+      console.error('Save error:', err);
     }
   }
 
@@ -105,7 +335,7 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
     try {
       localStorage.setItem(FOLDER_KEY, JSON.stringify(folders));
     } catch (err) {
-      console.error('フォルダ保存エラー:', err);
+      console.error('Folder save error:', err);
     }
   }
 
@@ -131,6 +361,10 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
     }
   }
 
+  function getActiveMemos() {
+    return memos.filter((m) => !m.trashed);
+  }
+
   function getDescendantFolderIds(rootId) {
     const result = [rootId];
     const stack = [rootId];
@@ -146,18 +380,45 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
     return result;
   }
 
+  function moveMemoToTrash(memoObj) {
+    if (!memoObj) return;
+    if (focusedMemo === memoObj) clearFocus();
+    memoObj.trashed = true;
+    memoObj.el.classList.add('trashed');
+    saveMemos();
+    updateUI();
+  }
+
+  function restoreMemo(memoObj) {
+    if (!memoObj) return;
+    memoObj.trashed = false;
+    memoObj.el.classList.remove('trashed');
+    saveMemos();
+    updateUI();
+  }
+
+  function permanentlyDeleteMemo(memoObj) {
+    if (!memoObj) return;
+    if (focusedMemo === memoObj) clearFocus();
+    memoObj.el.remove();
+    const idx = memos.indexOf(memoObj);
+    if (idx > -1) memos.splice(idx, 1);
+    saveMemos();
+    updateUI();
+  }
+
   function clearFlyingResults() {
-    for (let i = 0; i < flyingElements.length; i++) {
-      flyingElements[i].remove();
+    if (flightRafId) {
+      cancelAnimationFrame(flightRafId);
+      flightRafId = null;
     }
+    for (let i = 0; i < flyingElements.length; i++) flyingElements[i].remove();
     flyingElements = [];
-    for (let i = 0; i < memos.length; i++) {
-      memos[i].el.classList.remove('extracted');
-    }
+    for (let i = 0; i < memos.length; i++) memos[i].el.classList.remove('extracted');
   }
 
   function matchesSearch(memoObj) {
-    if (searchQuery === '') return false;
+    if (searchQuery === '' || memoObj.trashed) return false;
     const tMatch = memoObj.text.toLowerCase().includes(searchQuery);
     const dMatch = (memoObj.detail || '').toLowerCase().includes(searchQuery);
     if (searchMode === 'title') return tMatch;
@@ -170,11 +431,14 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
     if (searchQuery === '' || !searchBarOverlay.classList.contains('open')) return;
 
     const hits = memos.filter((m) => matchesSearch(m));
+    if (hits.length === 0) return;
+
     const centerX = window.innerWidth / 2;
     const rowStep = 44;
     const anchorY = window.innerHeight * 0.34;
-    const startTop = Math.max(90, anchorY - ((Math.min(hits.length, 4) - 1) * rowStep) / 2);
+    const startTop = Math.max(96, anchorY - ((Math.min(hits.length, 5) - 1) * rowStep) / 2);
 
+    const items = [];
     hits.forEach((m, index) => {
       const rect = m.el.getBoundingClientRect();
       m.el.classList.add('extracted');
@@ -201,19 +465,62 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
       const targetWidth = Math.min(440, clone.offsetWidth || 160);
       const targetLeft = centerX - targetWidth / 2;
       const targetTop = startTop + index * rowStep;
+      const arcLift = 90 + (index % 3) * 35;
 
-      setTimeout(() => {
-        clone.style.left = `${targetLeft}px`;
-        clone.style.top = `${targetTop}px`;
-        setTimeout(() => {
-          clone.style.animationDelay = `${(index % 5) * 0.35}s`;
-          clone.classList.add('settled');
-        }, 560);
-      }, 20 + index * 35);
+      items.push({
+        el: clone,
+        sx: initLeft,
+        sy: initTop,
+        tx: targetLeft,
+        ty: targetTop,
+        cx: (initLeft + targetLeft) / 2 + (index % 2 === 0 ? -40 : 40),
+        cy: Math.min(initTop, targetTop) - arcLift,
+        delay: index * 45,
+        duration: 720,
+        settled: false,
+        index: index
+      });
     });
+
+    const startTime = performance.now();
+    function stepFlight(now) {
+      let allDone = true;
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        const elapsed = now - startTime - it.delay;
+        if (elapsed <= 0) {
+          allDone = false;
+          continue;
+        }
+        const rawT = Math.min(1, elapsed / it.duration);
+        const u = 1 - Math.pow(1 - rawT, 3);
+        const inv = 1 - u;
+
+        const x = inv * inv * it.sx + 2 * inv * u * it.cx + u * u * it.tx;
+        const y = inv * inv * it.sy + 2 * inv * u * it.cy + u * u * it.ty;
+
+        it.el.style.left = `${x}px`;
+        it.el.style.top = `${y}px`;
+
+        if (rawT < 1) {
+          allDone = false;
+        } else if (!it.settled) {
+          it.settled = true;
+          it.el.style.animationDelay = `${(it.index % 5) * 0.35}s`;
+          it.el.classList.add('settled');
+        }
+      }
+      if (!allDone) {
+        flightRafId = requestAnimationFrame(stepFlight);
+      } else {
+        flightRafId = null;
+      }
+    }
+    flightRafId = requestAnimationFrame(stepFlight);
   }
 
   function closeSearchOverlay() {
+    document.body.classList.remove('is-searching');
     searchBarOverlay.classList.remove('open');
     searchTriggerBtn.classList.remove('hidden');
     searchQuery = '';
@@ -223,6 +530,9 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
 
   searchTriggerBtn.addEventListener('click', (e) => {
     e.stopPropagation();
+    if (focusedMemo) return;
+    sidebar.classList.remove('open');
+    document.body.classList.add('is-searching');
     searchTriggerBtn.classList.add('hidden');
     searchBarOverlay.classList.add('open');
     searchInput.focus();
@@ -233,9 +543,7 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
     closeSearchOverlay();
   });
 
-  searchBarOverlay.addEventListener('click', (e) => {
-    e.stopPropagation();
-  });
+  searchBarOverlay.addEventListener('click', (e) => e.stopPropagation());
 
   searchInput.addEventListener('input', () => {
     searchQuery = searchInput.value.trim().toLowerCase();
@@ -255,17 +563,17 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
     input.type = 'text';
     input.className = 'inline-folder-input';
     input.value = initialValue || '';
-    input.placeholder = placeholderText || 'フォルダ名...';
+    input.placeholder = placeholderText || t('folderPlaceholder');
 
     const saveBtn = document.createElement('button');
     saveBtn.type = 'button';
     saveBtn.className = 'inline-folder-save';
-    saveBtn.textContent = '決定';
+    saveBtn.textContent = t('confirmBtn');
 
     const cancelBtn = document.createElement('button');
     cancelBtn.type = 'button';
     cancelBtn.className = 'inline-folder-cancel';
-    cancelBtn.textContent = '取消';
+    cancelBtn.textContent = t('shortCancel');
 
     function submit() {
       const val = input.value.trim();
@@ -279,16 +587,8 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
       renderFolderTree();
     }
 
-    saveBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      submit();
-    });
-
-    cancelBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      cancel();
-    });
-
+    saveBtn.addEventListener('click', (e) => { e.stopPropagation(); submit(); });
+    cancelBtn.addEventListener('click', (e) => { e.stopPropagation(); cancel(); });
     input.addEventListener('click', (e) => e.stopPropagation());
     input.addEventListener('keydown', (e) => {
       e.stopPropagation();
@@ -299,12 +599,7 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
     form.appendChild(input);
     form.appendChild(saveBtn);
     form.appendChild(cancelBtn);
-
-    setTimeout(() => {
-      input.focus();
-      input.select();
-    }, 0);
-
+    setTimeout(() => { input.focus(); input.select(); }, 0);
     return form;
   }
 
@@ -316,9 +611,7 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
       headerEl.classList.add('drag-over');
     });
 
-    headerEl.addEventListener('dragleave', () => {
-      headerEl.classList.remove('drag-over');
-    });
+    headerEl.addEventListener('dragleave', () => headerEl.classList.remove('drag-over'));
 
     headerEl.addEventListener('drop', (e) => {
       e.preventDefault();
@@ -326,7 +619,7 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
       if (draggedMemoIndex === null) return;
       const targetMemo = memos[draggedMemoIndex];
       draggedMemoIndex = null;
-      if (!targetMemo) return;
+      if (!targetMemo || targetMemo.trashed) return;
       if ((targetMemo.folderId || null) !== (targetFolderId || null)) {
         targetMemo.folderId = targetFolderId || null;
         saveMemos();
@@ -343,7 +636,7 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
       sel.className = 'memo-move-select';
       const optNone = document.createElement('option');
       optNone.value = '';
-      optNone.textContent = '未分類';
+      optNone.textContent = t('unclassified');
       sel.appendChild(optNone);
 
       function addFolderOpts(parentId, depth) {
@@ -387,11 +680,8 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
       row.addEventListener('dragend', () => {
         row.classList.remove('dragging');
         draggedMemoIndex = null;
-        const overs = folderTree.querySelectorAll('.drag-over');
-        overs.forEach((el) => el.classList.remove('drag-over'));
-        setTimeout(() => {
-          isMemoDragging = false;
-        }, 50);
+        folderTree.querySelectorAll('.drag-over').forEach((el) => el.classList.remove('drag-over'));
+        setTimeout(() => { isMemoDragging = false; }, 50);
       });
 
       const textSpan = document.createElement('span');
@@ -406,39 +696,91 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
         memoObj.bookmarked = !memoObj.bookmarked;
         saveMemos();
         renderFolderTree();
-        if (focusedMemo === memoObj && detailBookmarkBtn) {
+        if (focusedMemo === memoObj) {
           detailBookmarkBtn.textContent = memoObj.bookmarked ? '★' : '☆';
           detailBookmarkBtn.classList.toggle('bookmarked', memoObj.bookmarked);
         }
       });
 
+      const delBtn = document.createElement('button');
+      delBtn.className = 'folder-btn danger';
+      delBtn.textContent = '🗑';
+      delBtn.title = t('deleteBtn');
+      delBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        moveMemoToTrash(memoObj);
+      });
+
       row.appendChild(textSpan);
       row.appendChild(buildMoveSelect(memoObj));
       row.appendChild(star);
+      row.appendChild(delBtn);
 
       row.addEventListener('click', (e) => {
         e.stopPropagation();
         if (isMemoDragging) return;
+        sidebar.classList.remove('open');
         setFocus(memoObj);
       });
+      return row;
+    }
+
+    function createTrashRow(memoObj) {
+      const row = document.createElement('div');
+      row.className = 'tree-memo-item';
+
+      const textSpan = document.createElement('span');
+      textSpan.className = 'tree-memo-text';
+      textSpan.textContent = memoObj.text;
+
+      const restoreBtn = document.createElement('button');
+      restoreBtn.className = 'trash-action-btn';
+      restoreBtn.textContent = t('restore');
+      restoreBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        restoreMemo(memoObj);
+      });
+
+      const permBtn = document.createElement('button');
+      permBtn.className = 'trash-action-btn danger';
+      permBtn.textContent = t('permDelete');
+      permBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        pendingTrashDeleteMemo = memoObj;
+        trashConfirmModal.classList.add('open');
+      });
+
+      row.appendChild(textSpan);
+      row.appendChild(restoreBtn);
+      row.appendChild(permBtn);
       return row;
     }
 
     function renderFolderNode(folderObj, container, isRoot) {
       const block = document.createElement('div');
       block.className = 'folder-block' + (isRoot ? ' root-block' : '');
+      const isCollapsed = collapsedFolders.has(folderObj.id);
 
       if (inlineFolderMode && inlineFolderMode.type === 'rename' && inlineFolderMode.folderId === folderObj.id) {
-        const renameForm = createInlineFolderForm(folderObj.name, 'フォルダ名...', (newName) => {
+        block.appendChild(createInlineFolderForm(folderObj.name, t('folderPlaceholder'), (newName) => {
           folderObj.name = newName;
           saveFolders();
           renderFolderTree();
-        });
-        block.appendChild(renameForm);
+        }));
       } else {
         const header = document.createElement('div');
         header.className = 'folder-header-row';
         attachDropTarget(header, folderObj.id);
+
+        const toggleBtn = document.createElement('button');
+        toggleBtn.className = 'folder-toggle-btn';
+        toggleBtn.textContent = isCollapsed ? '▶' : '▼';
+        toggleBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (collapsedFolders.has(folderObj.id)) collapsedFolders.delete(folderObj.id);
+          else collapsedFolders.add(folderObj.id);
+          renderFolderTree();
+        });
 
         const nameSpan = document.createElement('span');
         nameSpan.className = 'folder-name';
@@ -446,17 +788,18 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
 
         const addSubBtn = document.createElement('button');
         addSubBtn.className = 'folder-btn';
-        addSubBtn.title = 'サブフォルダ作成';
+        addSubBtn.title = t('addSubTitle');
         addSubBtn.textContent = '＋';
         addSubBtn.addEventListener('click', (e) => {
           e.stopPropagation();
+          collapsedFolders.delete(folderObj.id);
           inlineFolderMode = { type: 'addSub', parentId: folderObj.id, folderId: null };
           renderFolderTree();
         });
 
         const renameBtn = document.createElement('button');
         renameBtn.className = 'folder-btn';
-        renameBtn.title = '名前変更';
+        renameBtn.title = t('renameTitle');
         renameBtn.textContent = '✎';
         renameBtn.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -466,15 +809,18 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
 
         const delBtn = document.createElement('button');
         delBtn.className = 'folder-btn';
-        delBtn.title = '削除';
+        delBtn.title = t('deleteBtn');
         delBtn.textContent = '×';
         delBtn.addEventListener('click', (e) => {
           e.stopPropagation();
           pendingDeleteFolderId = folderObj.id;
-          deleteModalTitle.textContent = `「${folderObj.name}」を削除しますか`;
+          deleteModalTitle.textContent = currentLang === 'en'
+            ? `"${folderObj.name}"${t('folderDeleteTitle')}`
+            : `「${folderObj.name}」${t('folderDeleteTitle')}`;
           folderDeleteModal.classList.add('open');
         });
 
+        header.appendChild(toggleBtn);
         header.appendChild(nameSpan);
         header.appendChild(addSubBtn);
         header.appendChild(renameBtn);
@@ -482,49 +828,78 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
         block.appendChild(header);
       }
 
-      if (inlineFolderMode && inlineFolderMode.type === 'addSub' && inlineFolderMode.parentId === folderObj.id) {
-        const subForm = createInlineFolderForm('', 'サブフォルダ名...', (name) => {
-          folders.push({ id: generateId('fld'), name: name, parentId: folderObj.id });
-          saveFolders();
-          renderFolderTree();
-        });
-        block.appendChild(subForm);
+      if (!isCollapsed) {
+        if (inlineFolderMode && inlineFolderMode.type === 'addSub' && inlineFolderMode.parentId === folderObj.id) {
+          block.appendChild(createInlineFolderForm('', t('subFolderPlaceholder'), (name) => {
+            folders.push({ id: generateId('fld'), name: name, parentId: folderObj.id });
+            saveFolders();
+            renderFolderTree();
+          }));
+        }
+
+        const folderMemos = memos.filter((m) => !m.trashed && m.folderId === folderObj.id && (!bookmarkOnly || m.bookmarked));
+        folderMemos.forEach((m) => block.appendChild(createMemoRow(m)));
+
+        const children = folders.filter((f) => f.parentId === folderObj.id);
+        children.forEach((c) => renderFolderNode(c, block, false));
       }
-
-      const folderMemos = memos.filter((m) => m.folderId === folderObj.id && (!bookmarkOnly || m.bookmarked));
-      folderMemos.forEach((m) => block.appendChild(createMemoRow(m)));
-
-      const children = folders.filter((f) => f.parentId === folderObj.id);
-      children.forEach((c) => renderFolderNode(c, block, false));
 
       container.appendChild(block);
     }
 
     if (inlineFolderMode && inlineFolderMode.type === 'addRoot') {
-      const rootForm = createInlineFolderForm('', '新しいフォルダ名...', (name) => {
+      folderTree.appendChild(createInlineFolderForm('', t('newFolderPlaceholder'), (name) => {
         folders.push({ id: generateId('fld'), name: name, parentId: null });
         saveFolders();
         renderFolderTree();
-      });
-      folderTree.appendChild(rootForm);
+      }));
     }
 
-    const roots = folders.filter((f) => !f.parentId);
-    roots.forEach((r) => renderFolderNode(r, folderTree, true));
+    folders.filter((f) => !f.parentId).forEach((r) => renderFolderNode(r, folderTree, true));
 
     const validIds = new Set(folders.map((f) => f.id));
-    const unclassified = memos.filter((m) => (!m.folderId || !validIds.has(m.folderId)) && (!bookmarkOnly || m.bookmarked));
+    const unclassified = memos.filter((m) => !m.trashed && (!m.folderId || !validIds.has(m.folderId)) && (!bookmarkOnly || m.bookmarked));
 
     const uBlock = document.createElement('div');
     uBlock.className = 'folder-block root-block';
     const uHead = document.createElement('div');
     uHead.className = 'folder-header-row';
-    uHead.textContent = '未分類';
+    uHead.textContent = t('unclassified');
     uHead.style.color = '#94a3b8';
     attachDropTarget(uHead, null);
     uBlock.appendChild(uHead);
     unclassified.forEach((m) => uBlock.appendChild(createMemoRow(m)));
     folderTree.appendChild(uBlock);
+
+    const trashedMemos = memos.filter((m) => m.trashed);
+    const tBlock = document.createElement('div');
+    tBlock.className = 'folder-block root-block';
+    const tHead = document.createElement('div');
+    tHead.className = 'folder-header-row trash-header';
+
+    const tToggle = document.createElement('button');
+    tToggle.className = 'folder-toggle-btn';
+    tToggle.style.color = '#fca5a5';
+    tToggle.textContent = trashCollapsed ? '▶' : '▼';
+    tToggle.addEventListener('click', (e) => {
+      e.stopPropagation();
+      trashCollapsed = !trashCollapsed;
+      renderFolderTree();
+    });
+
+    const tName = document.createElement('span');
+    tName.className = 'folder-name';
+    tName.style.color = '#fca5a5';
+    tName.textContent = `🗑 ${t('trash')} (${trashedMemos.length})`;
+
+    tHead.appendChild(tToggle);
+    tHead.appendChild(tName);
+    tBlock.appendChild(tHead);
+
+    if (!trashCollapsed) {
+      trashedMemos.forEach((m) => tBlock.appendChild(createTrashRow(m)));
+    }
+    folderTree.appendChild(tBlock);
   }
 
   addRootFolderBtn.addEventListener('click', (e) => {
@@ -541,9 +916,7 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
   modalMoveToUnclassifiedBtn.addEventListener('click', () => {
     if (!pendingDeleteFolderId) return;
     const delIds = getDescendantFolderIds(pendingDeleteFolderId);
-    memos.forEach((m) => {
-      if (m.folderId && delIds.includes(m.folderId)) m.folderId = null;
-    });
+    memos.forEach((m) => { if (m.folderId && delIds.includes(m.folderId)) m.folderId = null; });
     folders = folders.filter((f) => !delIds.includes(f.id));
     saveFolders();
     saveMemos();
@@ -555,13 +928,14 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
   modalDeleteAllBtn.addEventListener('click', () => {
     if (!pendingDeleteFolderId) return;
     const delIds = getDescendantFolderIds(pendingDeleteFolderId);
-    for (let i = memos.length - 1; i >= 0; i--) {
-      if (memos[i].folderId && delIds.includes(memos[i].folderId)) {
-        if (focusedMemo === memos[i]) clearFocus();
-        memos[i].el.remove();
-        memos.splice(i, 1);
+    memos.forEach((m) => {
+      if (m.folderId && delIds.includes(m.folderId)) {
+        if (focusedMemo === m) clearFocus();
+        m.trashed = true;
+        m.folderId = null;
+        m.el.classList.add('trashed');
       }
-    }
+    });
     folders = folders.filter((f) => !delIds.includes(f.id));
     saveFolders();
     saveMemos();
@@ -570,42 +944,48 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
     updateUI();
   });
 
-  toggleSidebarBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    sidebar.classList.add('open');
+  trashConfirmNoBtn.addEventListener('click', () => {
+    pendingTrashDeleteMemo = null;
+    trashConfirmModal.classList.remove('open');
   });
 
+  trashConfirmYesBtn.addEventListener('click', () => {
+    if (pendingTrashDeleteMemo) {
+      permanentlyDeleteMemo(pendingTrashDeleteMemo);
+      pendingTrashDeleteMemo = null;
+    }
+    trashConfirmModal.classList.remove('open');
+  });
+
+  toggleSidebarBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (focusedMemo || searchBarOverlay.classList.contains('open')) return;
+    sidebar.classList.add('open');
+  });
   closeSidebarBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     inlineFolderMode = null;
     sidebar.classList.remove('open');
   });
-
   sidebar.addEventListener('click', (e) => e.stopPropagation());
 
   filterBookmarkBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     bookmarkOnly = !bookmarkOnly;
     filterBookmarkBtn.classList.toggle('active', bookmarkOnly);
-    filterBookmarkBtn.textContent = bookmarkOnly ? '★ お気に入りのみ' : '☆ お気に入りのみ';
+    filterBookmarkBtn.textContent = bookmarkOnly ? t('favOn') : t('favOff');
     renderFolderTree();
   });
 
   toggleDetailBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     const isOpen = detailPanel.classList.toggle('open');
-    toggleDetailBtn.textContent = isOpen ? '詳細を閉じる' : '＋詳細を書く';
+    toggleDetailBtn.textContent = isOpen ? t('closeDetailInput') : t('openDetailInput');
   });
 
-  detailInput.addEventListener('input', () => {
-    detailCount.textContent = String(detailInput.value.length);
-  });
-
-  editBodyInput.addEventListener('input', () => {
-    editDetailCount.textContent = String(editBodyInput.value.length);
-  });
-
-  detailOverlay.addEventListener('click', (e) => e.stopPropagation());
+  detailInput.addEventListener('input', () => { detailCount.textContent = String(detailInput.value.length); });
+  editBodyInput.addEventListener('input', () => { editDetailCount.textContent = String(editBodyInput.value.length); });
+  focusLayer.addEventListener('click', (e) => e.stopPropagation());
 
   detailBookmarkBtn.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -617,23 +997,29 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
     renderFolderTree();
   });
 
+  deleteMemoBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!focusedMemo) return;
+    moveMemoToTrash(focusedMemo);
+  });
+
   function updateDetailUI(memoObj) {
     const hasDetail = Boolean(memoObj.detail && memoObj.detail.trim() !== '');
+    focusedTitleDisplay.textContent = memoObj.text;
     if (hasDetail) {
       detailOverlay.classList.remove('empty-detail');
       detailBody.textContent = memoObj.detail;
-      detailBody.style.display = 'block';
-      editDetailBtn.textContent = '編集';
+      editDetailBtn.textContent = t('editBtn');
     } else {
       detailOverlay.classList.add('empty-detail');
       detailBody.textContent = '';
-      detailBody.style.display = 'none';
-      editDetailBtn.textContent = '詳細を追加';
+      editDetailBtn.textContent = t('addDetailBtn');
     }
   }
 
   function showViewMode() {
-    detailViewMode.style.display = 'flex';
+    detailOverlay.classList.remove('editing');
+    detailViewMode.style.display = 'block';
     detailEditMode.style.display = 'none';
     if (focusedMemo) updateDetailUI(focusedMemo);
   }
@@ -641,6 +1027,7 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
   function showEditMode() {
     if (!focusedMemo) return;
     detailOverlay.classList.remove('empty-detail');
+    detailOverlay.classList.add('editing');
     editTitleInput.value = focusedMemo.text;
     editBodyInput.value = focusedMemo.detail || '';
     editDetailCount.textContent = String(editBodyInput.value.length);
@@ -648,24 +1035,16 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
     detailEditMode.style.display = 'flex';
   }
 
-  editDetailBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    showEditMode();
-  });
-
-  cancelEditBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    showViewMode();
-  });
+  editDetailBtn.addEventListener('click', (e) => { e.stopPropagation(); showEditMode(); });
+  cancelEditBtn.addEventListener('click', (e) => { e.stopPropagation(); showViewMode(); });
 
   saveEditBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     if (!focusedMemo) return;
     const newTitle = editTitleInput.value.trim();
     if (newTitle === '') return;
-    const newDetail = editBodyInput.value.slice(0, 1000);
     focusedMemo.text = newTitle;
-    focusedMemo.detail = newDetail;
+    focusedMemo.detail = editBodyInput.value.slice(0, MAX_DETAIL);
     focusedMemo.el.textContent = newTitle;
     updateDetailUI(focusedMemo);
     saveMemos();
@@ -695,11 +1074,13 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
 
   function updateSphereSize() {
     const minSide = Math.min(window.innerWidth, window.innerHeight);
-    const newRadius = Math.max(120, Math.min(340, minSide * 0.38));
+    const newRadius = Math.max(130, Math.min(620, minSide * 0.44));
     const ratio = maxRadius > 0 ? newRadius / maxRadius : 1;
     maxRadius = newRadius;
     for (let i = 0; i < memos.length; i++) {
-      memos[i].baseR *= ratio;
+      memos[i].x *= ratio;
+      memos[i].y *= ratio;
+      memos[i].z *= ratio;
     }
     initStars();
   }
@@ -707,7 +1088,7 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
   window.addEventListener('resize', updateSphereSize);
   updateSphereSize();
 
-  function drawStars(t) {
+  function drawStars(tVal) {
     const w = starCanvas.width;
     const h = starCanvas.height;
     ctx.clearRect(0, 0, w, h);
@@ -719,7 +1100,7 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
       let sy = (s.y + offsetY * s.depth) % h;
       if (sx < 0) sx += w;
       if (sy < 0) sy += h;
-      const twinkle = 0.65 + 0.35 * Math.sin(t * s.twinkleFreq + s.phase);
+      const twinkle = 0.65 + 0.35 * Math.sin(tVal * s.twinkleFreq + s.phase);
       ctx.globalAlpha = s.baseAlpha * twinkle;
       ctx.fillStyle = s.color;
       ctx.beginPath();
@@ -730,9 +1111,10 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
   }
 
   function updateUI() {
-    emptyMessage.style.display = memos.length === 0 ? 'block' : 'none';
-    memoCountBadge.textContent = String(memos.length);
-    memoInput.placeholder = memos.length >= MAX_MEMOS ? '上限（50個）に達しました' : 'メモを入力...';
+    const activeCount = getActiveMemos().length;
+    emptyMessage.style.display = activeCount === 0 ? 'block' : 'none';
+    memoCountBadge.textContent = String(activeCount);
+    memoInput.placeholder = activeCount >= MAX_MEMOS ? t('memoFullPlaceholder') : t('memoPlaceholder');
     renderFolderTree();
   }
 
@@ -741,81 +1123,88 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
     rotateX = camRx;
     rotateY = camRy;
     rotSpeedFactor = 0;
-    focusedMemo.el.classList.remove('focused');
+    focusedMemo.el.classList.remove('focused', 'hidden-focused');
     focusedMemo = null;
+    document.body.classList.remove('is-focused');
     closeFocusBtn.style.display = 'none';
+    focusLayer.classList.remove('active');
+    inputArea.classList.remove('hidden-during-focus');
+    hintEl.style.opacity = '1';
     showViewMode();
-    detailOverlay.style.display = 'none';
     detailOverlay.scrollTop = 0;
-    for (let i = 0; i < memos.length; i++) {
-      memos[i].el.classList.remove('dimmed');
-    }
+    for (let i = 0; i < memos.length; i++) memos[i].el.classList.remove('dimmed');
   }
 
   function setFocus(memoObj) {
-    if (focusedMemo === memoObj) return;
+    if (!memoObj || memoObj.trashed || focusedMemo === memoObj) return;
+    closeSearchOverlay();
     clearFocus();
     focusedMemo = memoObj;
+    document.body.classList.add('is-focused');
     memoObj.el.classList.add('focused');
     closeFocusBtn.style.display = 'block';
+    inputArea.classList.add('hidden-during-focus');
+    hintEl.style.opacity = '0';
     showViewMode();
     updateDetailUI(memoObj);
     detailOverlay.scrollTop = 0;
-    detailOverlay.style.display = 'block';
     detailBookmarkBtn.textContent = memoObj.bookmarked ? '★' : '☆';
     detailBookmarkBtn.classList.toggle('bookmarked', memoObj.bookmarked);
+
     for (let i = 0; i < memos.length; i++) {
       if (memos[i] !== memoObj) memos[i].el.classList.add('dimmed');
     }
   }
 
-  function createMemo(text, detail = '', bookmarked = false, folderId = null, skipSave = false) {
+  function createMemo(text, detail = '', bookmarked = false, folderId = null, trashed = false, skipSave = false) {
     const el = document.createElement('div');
-    el.className = 'memo-item';
+    el.className = 'memo-item' + (trashed ? ' trashed' : '');
     el.textContent = text;
     sphere.appendChild(el);
 
-    const minR = maxRadius * 0.2;
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos(2 * Math.random() - 1);
+    const r = Math.cbrt(Math.random()) * maxRadius * 0.92;
+    const x = r * Math.sin(phi) * Math.cos(theta);
+    const y = r * Math.cos(phi);
+    const z = r * Math.sin(phi) * Math.sin(theta);
+
+    const dirTheta = Math.random() * Math.PI * 2;
+    const dirPhi = Math.acos(2 * Math.random() - 1);
+    const baseSpeed = 0.14 + Math.random() * 0.16;
+
+    const initHoriz = Math.sqrt(x * x + z * z);
+    const initRy = initHoriz > 1 ? (Math.atan2(-x, -z) * 180) / Math.PI : Math.random() * 360;
+    const initRx = initHoriz > 1 ? (Math.atan2(y, initHoriz) * 180) / Math.PI : 0;
+
     const memoObj = {
       text: text,
       detail: detail,
       bookmarked: Boolean(bookmarked),
       folderId: folderId || null,
+      trashed: Boolean(trashed),
       el: el,
-      theta: Math.random() * Math.PI * 2,
-      phi: Math.acos(2 * Math.random() - 1),
-      vTheta: (Math.random() - 0.5) * 0.008,
-      vPhi: (Math.random() - 0.5) * 0.008,
-      baseR: minR + Math.cbrt(Math.random()) * (maxRadius - minR),
-      ampR: 8 + Math.random() * 18,
-      freqR: 0.0004 + Math.random() * 0.0015,
+      x: x,
+      y: y,
+      z: z,
+      vx: baseSpeed * Math.sin(dirPhi) * Math.cos(dirTheta),
+      vy: baseSpeed * Math.cos(dirPhi),
+      vz: baseSpeed * Math.sin(dirPhi) * Math.sin(dirTheta),
+      baseSpeed: baseSpeed,
       phase: Math.random() * Math.PI * 2,
-      x: 0, y: 0, z: 0,
-      rx: Math.random() * 360,
-      ry: Math.random() * 360,
-      rz: Math.random() * 360,
-      vRx: (Math.random() - 0.5) * 0.25,
-      vRy: (Math.random() - 0.5) * 0.25,
-      vRz: (Math.random() - 0.5) * 0.15,
-      pulseAmp: Math.random() * 0.12,
-      pulseFreq: 0.0005 + Math.random() * 0.0018,
-      driftStrength: 0.00008 + Math.random() * 0.0002,
+      renderRx: initRx,
+      renderRy: initRy,
+      renderRz: 0,
+      pulseAmp: 0.04 + Math.random() * 0.05,
+      pulseFreq: 0.0003 + Math.random() * 0.0006,
       currentScale: 1
     };
 
     el.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (!dragMoved) setFocus(memoObj);
-    });
-
-    el.addEventListener('dblclick', (e) => {
-      e.stopPropagation();
-      if (focusedMemo === memoObj) clearFocus();
-      el.remove();
-      const idx = memos.indexOf(memoObj);
-      if (idx > -1) memos.splice(idx, 1);
-      saveMemos();
-      updateUI();
+      if (!dragMoved && !memoObj.trashed && !searchBarOverlay.classList.contains('open')) {
+        setFocus(memoObj);
+      }
     });
 
     memos.push(memoObj);
@@ -824,118 +1213,170 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
   }
 
   function addMemo() {
-    if (memos.length >= MAX_MEMOS) return;
+    if (getActiveMemos().length >= MAX_MEMOS) return;
     const text = memoInput.value.trim();
     if (text === '') return;
-    const detail = detailInput.value.slice(0, 1000);
-    createMemo(text, detail, false, null);
+    const detail = detailInput.value.slice(0, MAX_DETAIL);
+    createMemo(text, detail, false, null, false);
     memoInput.value = '';
     detailInput.value = '';
     detailCount.textContent = '0';
     detailPanel.classList.remove('open');
-    toggleDetailBtn.textContent = '＋詳細を書く';
+    toggleDetailBtn.textContent = t('openDetailInput');
   }
 
   addBtn.addEventListener('click', addMemo);
-  memoInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') addMemo();
-  });
-
-  closeFocusBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    clearFocus();
-  });
+  memoInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') addMemo(); });
+  closeFocusBtn.addEventListener('click', (e) => { e.stopPropagation(); clearFocus(); });
 
   folders = loadFolders();
   const savedData = loadMemos();
   if (savedData.length > 0) {
-    savedData.slice(0, MAX_MEMOS).forEach((item) => {
+    savedData.forEach((item) => {
       if (typeof item === 'string') {
-        createMemo(item, '', false, null, true);
+        createMemo(item, '', false, null, false, true);
       } else if (item && typeof item.text === 'string') {
-        createMemo(item.text, item.detail || '', Boolean(item.bookmarked), item.folderId || null, true);
+        createMemo(item.text, item.detail || '', Boolean(item.bookmarked), item.folderId || null, Boolean(item.trashed), true);
       }
     });
   }
-  updateUI();
+  applyLanguage();
 
   function lerp(current, target, speed) {
     return current + (target - current) * speed;
   }
 
+  function lerpAngle(current, target, speed) {
+    const diff = ((((target - current) % 360) + 540) % 360) - 180;
+    return current + diff * speed;
+  }
+
   function animate(time) {
-    const t = typeof time === 'number' ? time : performance.now();
+    const tNow = typeof time === 'number' ? time : performance.now();
 
     for (let i = 0; i < memos.length; i++) {
       const m = memos[i];
+      if (m.trashed) continue;
+
       if (m !== focusedMemo) {
-        m.vTheta += (Math.random() - 0.5) * m.driftStrength;
-        m.vPhi += (Math.random() - 0.5) * m.driftStrength;
-        m.vTheta = Math.max(-0.01, Math.min(0.01, m.vTheta));
-        m.vPhi = Math.max(-0.01, Math.min(0.01, m.vPhi));
-        m.theta += m.vTheta;
-        m.phi += m.vPhi;
-        const r = m.baseR + Math.sin(t * m.freqR + m.phase) * m.ampR;
-        m.x = r * Math.sin(m.phi) * Math.cos(m.theta);
-        m.y = r * Math.cos(m.phi);
-        m.z = r * Math.sin(m.phi) * Math.sin(m.theta);
-        m.rx += m.vRx;
-        m.ry += m.vRy;
-        m.rz += m.vRz;
-        m.currentScale = 1 + Math.sin(t * m.pulseFreq + m.phase) * m.pulseAmp;
+        // 3D空間をゆっくり直進・漂いながら球体の内側も通過する
+        m.vx += (Math.random() - 0.5) * 0.004;
+        m.vy += (Math.random() - 0.5) * 0.004;
+        m.vz += (Math.random() - 0.5) * 0.004;
+
+        const rBefore = Math.sqrt(m.x * m.x + m.y * m.y + m.z * m.z);
+        const turnStartR = maxRadius * 0.8;
+
+        // 外側へ近づいたら、内側へ戻るよう滑らかに力を加える
+        if (rBefore > turnStartR) {
+          const pushRatio = (rBefore - turnStartR) / (maxRadius * 0.25);
+          const pull = 0.008 * Math.min(2.5, pushRatio);
+          m.vx -= (m.x / rBefore) * pull;
+          m.vy -= (m.y / rBefore) * pull;
+          m.vz -= (m.z / rBefore) * pull;
+        }
+
+        // 速度を一定範囲に抑えてゆっくり浮遊させる
+        const speed = Math.sqrt(m.vx * m.vx + m.vy * m.vy + m.vz * m.vz);
+        const maxSpd = m.baseSpeed * 1.35;
+        const minSpd = m.baseSpeed * 0.55;
+        if (speed > maxSpd) {
+          const scale = maxSpd / speed;
+          m.vx *= scale; m.vy *= scale; m.vz *= scale;
+        } else if (speed > 0.0001 && speed < minSpd) {
+          const scale = minSpd / speed;
+          m.vx *= scale; m.vy *= scale; m.vz *= scale;
+        }
+
+        m.x += m.vx;
+        m.y += m.vy;
+        m.z += m.vz;
+
+        const r = Math.sqrt(m.x * m.x + m.y * m.y + m.z * m.z);
+        const edgeRatio = Math.max(0, Math.min(1, r / maxRadius));
+        const edgeCurve = edgeRatio * edgeRatio;
+
+        // 中心軸付近は向き更新を止め、外側ほどだんだん内側向きにする
+        const horiz = Math.sqrt(m.x * m.x + m.z * m.z);
+        if (horiz > maxRadius * 0.14) {
+          const inwardRy = (Math.atan2(-m.x, -m.z) * 180) / Math.PI;
+          const inwardRx = (Math.atan2(m.y, horiz) * 180) / Math.PI;
+
+          const wobbleScale = 1 - edgeCurve * 0.65;
+          const wobbleRx = Math.sin(tNow * 0.00035 + m.phase) * 9 * wobbleScale;
+          const wobbleRy = Math.cos(tNow * 0.0003 + m.phase) * 11 * wobbleScale;
+          const wobbleRz = Math.sin(tNow * 0.00025 + m.phase) * 4 * wobbleScale;
+
+          const followStrength = edgeCurve * 0.042;
+          m.renderRx = lerpAngle(m.renderRx, inwardRx + wobbleRx, followStrength);
+          m.renderRy = lerpAngle(m.renderRy, inwardRy + wobbleRy, followStrength);
+          m.renderRz = lerpAngle(m.renderRz, wobbleRz, 0.008 + edgeCurve * 0.03);
+        }
+
+        m.currentScale = 1 + Math.sin(tNow * m.pulseFreq + m.phase) * m.pulseAmp;
       }
 
-      m.el.style.transform = `translate3d(${m.x}px, ${m.y}px, ${m.z}px) rotateX(${m.rx}deg) rotateY(${m.ry}deg) rotateZ(${m.rz}deg) scale(${m.currentScale})`;
+      m.el.style.transform = `translate3d(${m.x}px, ${m.y}px, ${m.z}px) rotateY(${m.renderRy}deg) rotateX(${m.renderRx}deg) rotateZ(${m.renderRz}deg) scale(${m.currentScale})`;
       m.el.style.zIndex = m === focusedMemo ? '999' : String(Math.round(m.z + maxRadius + 10));
 
       if (m === focusedMemo) {
-        m.el.style.opacity = '1';
+        if (!m.el.classList.contains('hidden-focused')) m.el.style.opacity = '1';
       } else {
         const normalizedZ = (m.z + maxRadius) / (maxRadius * 2);
         const baseOpacity = 0.25 + Math.max(0, Math.min(1, normalizedZ)) * 0.75;
-        m.el.style.opacity = focusedMemo ? (baseOpacity * 0.35).toFixed(2) : baseOpacity.toFixed(2);
+        m.el.style.opacity = focusedMemo ? (baseOpacity * 0.22).toFixed(2) : baseOpacity.toFixed(2);
       }
     }
 
-    const camSpeed = 0.035;
-
     if (focusedMemo) {
-      camX = lerp(camX, -focusedMemo.x, camSpeed);
-      camY = lerp(camY, -focusedMemo.y, camSpeed);
-      camZ = lerp(camZ, -focusedMemo.z, camSpeed);
-      camRx = lerp(camRx, -focusedMemo.rx, camSpeed);
-      camRy = lerp(camRy, -focusedMemo.ry, camSpeed);
-      camRz = lerp(camRz, -focusedMemo.rz, camSpeed);
-      camScale = lerp(camScale, 1.35, camSpeed);
-      const visualShift = Math.max(48, Math.min(130, window.innerHeight * 0.12));
+      const slowCam = 0.028;
+      camX = lerp(camX, -focusedMemo.x, slowCam);
+      camY = lerp(camY, -focusedMemo.y, slowCam);
+      camZ = lerp(camZ, -focusedMemo.z, slowCam);
+      camRx = lerpAngle(camRx, -focusedMemo.renderRx, slowCam);
+      camRy = lerpAngle(camRy, -focusedMemo.renderRy, slowCam);
+      camRz = lerpAngle(camRz, -focusedMemo.renderRz, slowCam);
+      camScale = lerp(camScale, 1.32, slowCam);
+      const isNarrow = window.innerWidth <= 600;
+      const visualShift = window.innerHeight * (isNarrow ? 0.16 : 0.14);
       const perspectiveFactor = 1200 / (1200 - 360);
-      camOffsetY = lerp(camOffsetY, -(visualShift / perspectiveFactor), camSpeed);
-      sphere.style.transform = `translate3d(0px, ${camOffsetY}px, 360px) scale(${camScale}) rotateZ(${camRz}deg) rotateY(${camRy}deg) rotateX(${camRx}deg) translate3d(${camX}px, ${camY}px, ${camZ}px)`;
+      camOffsetY = lerp(camOffsetY, -(visualShift / perspectiveFactor), slowCam);
+      sphere.style.transform = `translate3d(0px, ${camOffsetY}px, 360px) scale(${camScale}) rotateZ(${camRz}deg) rotateX(${camRx}deg) rotateY(${camRy}deg) translate3d(${camX}px, ${camY}px, ${camZ}px)`;
+
+      const distRemain =
+        Math.abs(camX + focusedMemo.x) +
+        Math.abs(camY + focusedMemo.y) +
+        Math.abs(camZ + focusedMemo.z);
+      if (distRemain < 18 && !focusLayer.classList.contains('active')) {
+        focusedMemo.el.classList.add('hidden-focused');
+        focusLayer.classList.add('active');
+      }
     } else {
+      const returnCam = 0.038;
       if (!isDragging) {
         rotSpeedFactor = lerp(rotSpeedFactor, 1, 0.02);
-        rotateY += 0.08 * rotSpeedFactor;
-        rotateX += 0.025 * rotSpeedFactor;
+        rotateY += 0.055 * rotSpeedFactor;
+        rotateX += 0.016 * rotSpeedFactor;
       }
-      camX = lerp(camX, 0, camSpeed);
-      camY = lerp(camY, 0, camSpeed);
-      camZ = lerp(camZ, 0, camSpeed);
-      camRx = lerp(camRx, rotateX, camSpeed);
-      camRy = lerp(camRy, rotateY, camSpeed);
-      camRz = lerp(camRz, 0, camSpeed);
-      camScale = lerp(camScale, 1, camSpeed);
-      camOffsetY = lerp(camOffsetY, 0, camSpeed);
+      camX = lerp(camX, 0, returnCam);
+      camY = lerp(camY, 0, returnCam);
+      camZ = lerp(camZ, 0, returnCam);
+      camRx = lerp(camRx, rotateX, returnCam);
+      camRy = lerp(camRy, rotateY, returnCam);
+      camRz = lerp(camRz, 0, returnCam);
+      camScale = lerp(camScale, 1, returnCam);
+      camOffsetY = lerp(camOffsetY, 0, returnCam);
       sphere.style.transform = `translate3d(0px, ${camOffsetY}px, 0px) scale(${camScale}) rotateZ(${camRz}deg) rotateX(${camRx}deg) rotateY(${camRy}deg) translate3d(${camX}px, ${camY}px, ${camZ}px)`;
     }
 
-    drawStars(t);
+    drawStars(tNow);
     requestAnimationFrame(animate);
   }
   requestAnimationFrame(animate);
 
+  // マウス操作
   document.addEventListener('mousedown', (e) => {
-    if (e.target.closest('.input-area') || e.target.closest('#detailOverlay') || e.target.closest('#sidebar') || e.target.closest('#searchBarOverlay') || e.target.closest('#folderDeleteModal') || e.target.tagName === 'BUTTON') return;
-    if (focusedMemo) return;
+    if (isInteractiveUI(e.target) || focusedMemo) return;
     isDragging = true;
     dragMoved = false;
     startX = e.clientX;
@@ -955,8 +1396,34 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
 
   document.addEventListener('mouseup', () => { isDragging = false; });
 
+  // スマホのタッチ操作
+  document.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) return;
+    if (isInteractiveUI(e.target) || focusedMemo) return;
+    isDragging = true;
+    dragMoved = false;
+    startX = e.touches[0].clientX;
+    startY = e.touches[0].clientY;
+  }, { passive: true });
+
+  document.addEventListener('touchmove', (e) => {
+    if (!isDragging || focusedMemo || e.touches.length !== 1) return;
+    const dx = e.touches[0].clientX - startX;
+    const dy = e.touches[0].clientY - startY;
+    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) dragMoved = true;
+    rotateY += dx * 0.45;
+    rotateX -= dy * 0.45;
+    startX = e.touches[0].clientX;
+    startY = e.touches[0].clientY;
+  }, { passive: true });
+
+  document.addEventListener('touchend', () => {
+    isDragging = false;
+    setTimeout(() => { dragMoved = false; }, 60);
+  });
+
   document.addEventListener('click', (e) => {
-    if (e.target.closest('.input-area') || e.target.closest('#detailOverlay') || e.target.closest('#sidebar') || e.target.closest('#searchBarOverlay') || e.target.closest('#folderDeleteModal') || e.target.tagName === 'BUTTON') return;
+    if (isInteractiveUI(e.target)) return;
     if (!dragMoved && focusedMemo) clearFocus();
   });
 }

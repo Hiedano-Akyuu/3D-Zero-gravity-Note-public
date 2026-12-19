@@ -2,8 +2,24 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <title>3D浮遊メモ</title>
-  <link rel="stylesheet" href="style.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>3D Floating Memo | 3D浮遊メモ | 3D悬浮备忘录</title>
+  <meta name="description" content="宇宙空間にメモを浮かべて整理・検索できる3D Webメモアプリ。3D floating memo web app to organize and search notes in space. 可在3D星空中整理和搜索笔记的网页应用。">
+  <meta name="keywords" content="3Dメモ, メモアプリ, 宇宙, 3D Floating Memo, Note App, 3D悬浮备忘录">
+  <meta property="og:title" content="3D Floating Memo | 3D浮遊メモ">
+  <meta property="og:description" content="宇宙空間にメモを浮かべて整理・検索できる3D Webメモアプリ。Organize and explore your notes in a 3D starfield.">
+  <meta property="og:type" content="website">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "3D Floating Memo",
+    "alternateName": ["3D浮遊メモ", "3D悬浮备忘录"],
+    "applicationCategory": "ProductivityApplication",
+    "operatingSystem": "All",
+    "description": "A 3D starfield note management web app with folder hierarchy, parabolic search flight animation, multilingual support, and local storage persistence."
+  }
+  </script>
 <link type="text/css" rel="stylesheet" href="css/style.css"/>
 </head>
 <body>
@@ -11,7 +27,14 @@
 
   <button id="toggleSidebarBtn">≡ メモ一覧</button>
 
-  <button id="searchTriggerBtn">検索</button>
+  <div id="topRightControls">
+    <select id="langSelect" aria-label="Language">
+      <option value="ja">日本語</option>
+      <option value="en">English</option>
+      <option value="zh">中文</option>
+    </select>
+    <button id="searchTriggerBtn">検索</button>
+  </div>
 
   <div id="searchBarOverlay">
     <div class="search-bar-inner">
@@ -28,7 +51,7 @@
 
   <aside id="sidebar">
     <div class="sidebar-header">
-      <span class="sidebar-title">整理・一覧 (<span id="memoCountBadge">0</span>/50)</span>
+      <span class="sidebar-title"><span id="sidebarTitleText">整理・一覧</span> (<span id="memoCountBadge">0</span>/100)</span>
       <button id="closeSidebarBtn">×</button>
     </div>
 
@@ -43,47 +66,63 @@
   <div id="folderDeleteModal">
     <div class="modal-card">
       <div class="modal-title" id="deleteModalTitle">フォルダを削除しますか</div>
-      <p class="modal-desc">フォルダ内のメモとサブフォルダの扱いを選択してください。</p>
+      <p class="modal-desc" id="deleteModalDesc">フォルダ内のメモとサブフォルダの扱いを選択してください。</p>
       <div class="modal-actions">
         <button id="modalMoveToUnclassifiedBtn">未分類に戻して削除</button>
-        <button id="modalDeleteAllBtn">中身のメモも削除</button>
+        <button id="modalDeleteAllBtn">中身のメモをゴミ箱へ移動</button>
         <button id="modalCancelBtn">キャンセル</button>
       </div>
     </div>
   </div>
 
-  <div id="hint">背景ドラッグで回転 / クリックでカメラ移動 / ダブルクリックで削除</div>
+  <div id="trashConfirmModal">
+    <div class="modal-card">
+      <div class="modal-title" id="trashModalTitle">完全に削除しますか</div>
+      <p class="modal-desc" id="trashModalDesc">この操作は取り消せません。</p>
+      <div class="modal-actions">
+        <button id="trashConfirmYesBtn">完全に削除</button>
+        <button id="trashConfirmNoBtn">キャンセル</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="hint">背景ドラッグで回転 / クリックでズーム</div>
   <button id="closeFocusBtn">元の空間に戻る</button>
   <div id="emptyMessage">メモを浮かばせる</div>
 
-  <div id="detailOverlay">
-    <div id="detailViewMode">
-      <div class="detail-header">
-        <div class="detail-header-actions">
-          <button id="detailBookmarkBtn" class="star-btn" title="ブックマーク">☆</button>
-          <button id="editDetailBtn">編集</button>
-        </div>
+  <div id="focusLayer">
+    <div id="focusedTitleRow">
+      <div id="focusedTitleDisplay"></div>
+      <div class="focus-actions">
+        <button id="detailBookmarkBtn" class="star-btn" title="ブックマーク">☆</button>
+        <button id="editDetailBtn" class="focus-action-btn">編集</button>
+        <button id="deleteMemoBtn" class="focus-action-btn danger">削除</button>
       </div>
-      <div id="detailBody"></div>
     </div>
 
-    <div id="detailEditMode">
-      <input type="text" id="editTitleInput" placeholder="タイトルを入力...">
-      <textarea id="editBodyInput" maxlength="1000" placeholder="詳細を入力（最大1000文字）..."></textarea>
-      <div class="edit-footer">
-        <div class="detail-counter"><span id="editDetailCount">0</span> / 1000</div>
-        <div class="edit-actions">
-          <button id="cancelEditBtn">キャンセル</button>
-          <button id="saveEditBtn">保存</button>
+    <div id="detailOverlay">
+      <div id="detailViewMode">
+        <div id="detailBody"></div>
+      </div>
+
+      <div id="detailEditMode">
+        <input type="text" id="editTitleInput" placeholder="タイトルを入力...">
+        <textarea id="editBodyInput" maxlength="10000" placeholder="詳細を入力（最大10000文字）..."></textarea>
+        <div class="edit-footer">
+          <div class="detail-counter"><span id="editDetailCount">0</span> / 10000</div>
+          <div class="edit-actions">
+            <button id="cancelEditBtn">キャンセル</button>
+            <button id="saveEditBtn">保存</button>
+          </div>
         </div>
       </div>
     </div>
   </div>
 
-  <div class="input-area">
+  <div class="input-area" id="inputArea">
     <div class="detail-panel" id="detailPanel">
-      <textarea id="detailInput" maxlength="1000" placeholder="詳細を入力（最大1000文字）..."></textarea>
-      <div class="detail-counter"><span id="detailCount">0</span> / 1000</div>
+      <textarea id="detailInput" maxlength="10000" placeholder="詳細を入力（最大10000文字）..."></textarea>
+      <div class="detail-counter"><span id="detailCount">0</span> / 10000</div>
     </div>
     <div class="input-row">
       <input type="text" id="memoInput" placeholder="メモを入力...">
@@ -95,7 +134,6 @@
   <div class="scene" id="scene">
     <div class="sphere" id="sphere"></div>
   </div>
-  <script src="script.js"></script>
 <script type="text/javascript" src="js/script.js"></script>
 </body>
 </html>
