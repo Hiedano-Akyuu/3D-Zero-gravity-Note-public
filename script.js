@@ -42,6 +42,7 @@ const searchBarOverlay = document.getElementById('searchBarOverlay');
 const searchInput = document.getElementById('searchInput');
 const searchTarget = document.getElementById('searchTarget');
 const closeSearchBtn = document.getElementById('closeSearchBtn');
+const searchResultsLayer = document.getElementById('searchResultsLayer');
 
 const folderDeleteModal = document.getElementById('folderDeleteModal');
 const deleteModalTitle = document.getElementById('deleteModalTitle');
@@ -221,7 +222,7 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
   let trashCollapsed = true;
   const stars = [];
   const STAR_COUNT = 110;
-  let maxRadius = 280;
+  let maxRadius = 380;
 
   let rotateX = 0;
   let rotateY = 0;
@@ -259,6 +260,7 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
       target.closest('#focusLayer') ||
       target.closest('#sidebar') ||
       target.closest('#searchBarOverlay') ||
+      target.closest('#searchResultsLayer') ||
       target.closest('#folderDeleteModal') ||
       target.closest('#trashConfirmModal') ||
       target.closest('#topRightControls') ||
@@ -414,6 +416,7 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
     }
     for (let i = 0; i < flyingElements.length; i++) flyingElements[i].remove();
     flyingElements = [];
+    if (searchResultsLayer) searchResultsLayer.innerHTML = '';
     for (let i = 0; i < memos.length; i++) memos[i].el.classList.remove('extracted');
   }
 
@@ -434,9 +437,11 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
     if (hits.length === 0) return;
 
     const centerX = window.innerWidth / 2;
+    const layerRect = searchResultsLayer
+      ? searchResultsLayer.getBoundingClientRect()
+      : { top: 96 };
+    const startTop = Math.max(88, layerRect.top + 8);
     const rowStep = 44;
-    const anchorY = window.innerHeight * 0.34;
-    const startTop = Math.max(96, anchorY - ((Math.min(hits.length, 5) - 1) * rowStep) / 2);
 
     const items = [];
     hits.forEach((m, index) => {
@@ -464,8 +469,8 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
 
       const targetWidth = Math.min(440, clone.offsetWidth || 160);
       const targetLeft = centerX - targetWidth / 2;
-      const targetTop = startTop + index * rowStep;
-      const arcLift = 90 + (index % 3) * 35;
+      const targetTop = Math.min(window.innerHeight - 100, startTop + Math.min(index, 8) * rowStep);
+      const arcLift = 70 + (index % 3) * 28;
 
       items.push({
         el: clone,
@@ -475,8 +480,8 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
         ty: targetTop,
         cx: (initLeft + targetLeft) / 2 + (index % 2 === 0 ? -40 : 40),
         cy: Math.min(initTop, targetTop) - arcLift,
-        delay: index * 45,
-        duration: 720,
+        delay: index * 35,
+        duration: 650,
         settled: false,
         index: index
       });
@@ -508,6 +513,10 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
           it.settled = true;
           it.el.style.animationDelay = `${(it.index % 5) * 0.35}s`;
           it.el.classList.add('settled');
+          // 飛行完了後にスクロール可能領域へ移動させる
+          if (searchResultsLayer) {
+            searchResultsLayer.appendChild(it.el);
+          }
         }
       }
       if (!allDone) {
@@ -1074,7 +1083,8 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
 
   function updateSphereSize() {
     const minSide = Math.min(window.innerWidth, window.innerHeight);
-    const newRadius = Math.max(130, Math.min(620, minSide * 0.44));
+    // 画面サイズに合わせて球体をより大きく広げる（最大820px）
+    const newRadius = Math.max(180, Math.min(820, minSide * 0.56));
     const ratio = maxRadius > 0 ? newRadius / maxRadius : 1;
     maxRadius = newRadius;
     for (let i = 0; i < memos.length; i++) {
@@ -1162,8 +1172,8 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
   function pickRandomTarget(memoObj) {
     const theta = Math.random() * Math.PI * 2;
     const phi = Math.acos(2 * Math.random() - 1);
-    // 中心付近もしっかり通るよう、半径は単純なランダム（0〜maxRadius*0.95）で決める
-    const r = Math.random() * maxRadius * 0.95;
+    // 中心に寄りすぎず、外周にも張り付かないバランスで目標点を決める
+    const r = Math.pow(Math.random(), 0.65) * maxRadius * 0.96;
     memoObj.tx = r * Math.sin(phi) * Math.cos(theta);
     memoObj.ty = r * Math.cos(phi);
     memoObj.tz = r * Math.sin(phi) * Math.sin(theta);
@@ -1177,7 +1187,7 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
 
     const theta = Math.random() * Math.PI * 2;
     const phi = Math.acos(2 * Math.random() - 1);
-    const r = Math.random() * maxRadius * 0.92;
+    const r = Math.pow(Math.random(), 0.65) * maxRadius * 0.92;
     const x = r * Math.sin(phi) * Math.cos(theta);
     const y = r * Math.cos(phi);
     const z = r * Math.sin(phi) * Math.sin(theta);
@@ -1198,7 +1208,7 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
       vx: 0,
       vy: 0,
       vz: 0,
-      baseSpeed: 0.22 + Math.random() * 0.2,
+      baseSpeed: 0.24 + Math.random() * 0.22,
       phase: Math.random() * Math.PI * 2,
       renderRx: (Math.random() - 0.5) * 40,
       renderRy: Math.random() * 360,
@@ -1275,13 +1285,12 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
       if (m.trashed) continue;
 
       if (m !== focusedMemo) {
-        // 目標点に向かってゆっくりランダム移動する（中心付近も通過する）
         const dx = m.tx - m.x;
         const dy = m.ty - m.y;
         const dz = m.tz - m.z;
         const distToTarget = Math.sqrt(dx * dx + dy * dy + dz * dz);
 
-        if (distToTarget < maxRadius * 0.1) {
+        if (distToTarget < maxRadius * 0.12) {
           pickRandomTarget(m);
         } else {
           const desiredVx = (dx / distToTarget) * m.baseSpeed;
@@ -1300,7 +1309,7 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
         const edgeRatio = Math.max(0, Math.min(1, r / maxRadius));
         const edgeCurve = edgeRatio * edgeRatio;
 
-        // 反転していてもそのまま回り続けるための基本回転（外側ほど少し落ち着かせる）
+        // 反転していてもそのまま回り続けるための基本回転
         const spinScale = 1 - edgeCurve * 0.7;
         m.renderRx += m.vRx * spinScale;
         m.renderRy += m.vRy * spinScale;
