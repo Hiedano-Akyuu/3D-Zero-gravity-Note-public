@@ -1197,6 +1197,9 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
       renderRz: 0,
       pulseAmp: 0.04 + Math.random() * 0.05,
       pulseFreq: 0.0003 + Math.random() * 0.0006,
+      vRx: (Math.random() - 0.5) * 0.14,
+      vRy: (Math.random() - 0.5) * 0.18,
+      vRz: (Math.random() - 0.5) * 0.08,
       currentScale: 1
     };
 
@@ -1246,9 +1249,12 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
     return current + (target - current) * speed;
   }
 
+  function angleDiff(current, target) {
+    return ((((target - current) % 360) + 540) % 360) - 180;
+  }
+
   function lerpAngle(current, target, speed) {
-    const diff = ((((target - current) % 360) + 540) % 360) - 180;
-    return current + diff * speed;
+    return current + angleDiff(current, target) * speed;
   }
 
   function animate(time) {
@@ -1296,21 +1302,34 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
         const edgeRatio = Math.max(0, Math.min(1, r / maxRadius));
         const edgeCurve = edgeRatio * edgeRatio;
 
-        // 中心軸付近は向き更新を止め、外側ほどだんだん内側向きにする
+        // ランダムな向き変化を常に少しずつ加える（外側ほど弱める）
+        const spinScale = 1 - edgeCurve * 0.85;
+        m.renderRx += m.vRx * spinScale;
+        m.renderRy += m.vRy * spinScale;
+        m.renderRz += m.vRz * spinScale;
+
+        // 中心軸付近は向き補正を止め、外側ほど表・裏の近い方で中心を向く
         const horiz = Math.sqrt(m.x * m.x + m.z * m.z);
         if (horiz > maxRadius * 0.14) {
           const inwardRy = (Math.atan2(-m.x, -m.z) * 180) / Math.PI;
           const inwardRx = (Math.atan2(m.y, horiz) * 180) / Math.PI;
+
+          // 表向きと裏向き（+180度）のどちらが現在の角度に近いかを判定
+          const diffFront = Math.abs(angleDiff(m.renderRy, inwardRy));
+          const useBack = diffFront > 90;
+
+          const targetRy = useBack ? inwardRy + 180 : inwardRy;
+          const targetRx = useBack ? -inwardRx : inwardRx;
 
           const wobbleScale = 1 - edgeCurve * 0.65;
           const wobbleRx = Math.sin(tNow * 0.00035 + m.phase) * 9 * wobbleScale;
           const wobbleRy = Math.cos(tNow * 0.0003 + m.phase) * 11 * wobbleScale;
           const wobbleRz = Math.sin(tNow * 0.00025 + m.phase) * 4 * wobbleScale;
 
-          const followStrength = edgeCurve * 0.042;
-          m.renderRx = lerpAngle(m.renderRx, inwardRx + wobbleRx, followStrength);
-          m.renderRy = lerpAngle(m.renderRy, inwardRy + wobbleRy, followStrength);
-          m.renderRz = lerpAngle(m.renderRz, wobbleRz, 0.008 + edgeCurve * 0.03);
+          const followStrength = edgeCurve * 0.055;
+          m.renderRx = lerpAngle(m.renderRx, targetRx + wobbleRx, followStrength);
+          m.renderRy = lerpAngle(m.renderRy, targetRy + wobbleRy, followStrength);
+          m.renderRz = lerpAngle(m.renderRz, wobbleRz, edgeCurve * 0.04);
         }
 
         m.currentScale = 1 + Math.sin(tNow * m.pulseFreq + m.phase) * m.pulseAmp;
