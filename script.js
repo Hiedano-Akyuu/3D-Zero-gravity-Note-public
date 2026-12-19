@@ -1081,6 +1081,9 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
       memos[i].x *= ratio;
       memos[i].y *= ratio;
       memos[i].z *= ratio;
+      memos[i].tx *= ratio;
+      memos[i].ty *= ratio;
+      memos[i].tz *= ratio;
     }
     initStars();
   }
@@ -1156,6 +1159,16 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
     }
   }
 
+  function pickRandomTarget(memoObj) {
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos(2 * Math.random() - 1);
+    // 中心付近もしっかり通るよう、半径は単純なランダム（0〜maxRadius*0.95）で決める
+    const r = Math.random() * maxRadius * 0.95;
+    memoObj.tx = r * Math.sin(phi) * Math.cos(theta);
+    memoObj.ty = r * Math.cos(phi);
+    memoObj.tz = r * Math.sin(phi) * Math.sin(theta);
+  }
+
   function createMemo(text, detail = '', bookmarked = false, folderId = null, trashed = false, skipSave = false) {
     const el = document.createElement('div');
     el.className = 'memo-item' + (trashed ? ' trashed' : '');
@@ -1164,18 +1177,10 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
 
     const theta = Math.random() * Math.PI * 2;
     const phi = Math.acos(2 * Math.random() - 1);
-    const r = Math.cbrt(Math.random()) * maxRadius * 0.92;
+    const r = Math.random() * maxRadius * 0.92;
     const x = r * Math.sin(phi) * Math.cos(theta);
     const y = r * Math.cos(phi);
     const z = r * Math.sin(phi) * Math.sin(theta);
-
-    const dirTheta = Math.random() * Math.PI * 2;
-    const dirPhi = Math.acos(2 * Math.random() - 1);
-    const baseSpeed = 0.14 + Math.random() * 0.16;
-
-    const initHoriz = Math.sqrt(x * x + z * z);
-    const initRy = initHoriz > 1 ? (Math.atan2(-x, -z) * 180) / Math.PI : Math.random() * 360;
-    const initRx = initHoriz > 1 ? (Math.atan2(y, initHoriz) * 180) / Math.PI : 0;
 
     const memoObj = {
       text: text,
@@ -1187,21 +1192,26 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
       x: x,
       y: y,
       z: z,
-      vx: baseSpeed * Math.sin(dirPhi) * Math.cos(dirTheta),
-      vy: baseSpeed * Math.cos(dirPhi),
-      vz: baseSpeed * Math.sin(dirPhi) * Math.sin(dirTheta),
-      baseSpeed: baseSpeed,
+      tx: 0,
+      ty: 0,
+      tz: 0,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      baseSpeed: 0.22 + Math.random() * 0.2,
       phase: Math.random() * Math.PI * 2,
-      renderRx: initRx,
-      renderRy: initRy,
-      renderRz: 0,
+      renderRx: (Math.random() - 0.5) * 40,
+      renderRy: Math.random() * 360,
+      renderRz: (Math.random() - 0.5) * 16,
       pulseAmp: 0.04 + Math.random() * 0.05,
       pulseFreq: 0.0003 + Math.random() * 0.0006,
       vRx: (Math.random() - 0.5) * 0.14,
-      vRy: (Math.random() - 0.5) * 0.18,
+      vRy: (Math.random() - 0.5) * 0.2,
       vRz: (Math.random() - 0.5) * 0.08,
       currentScale: 1
     };
+
+    pickRandomTarget(memoObj);
 
     el.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -1265,33 +1275,21 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
       if (m.trashed) continue;
 
       if (m !== focusedMemo) {
-        // 3D空間をゆっくり直進・漂いながら球体の内側も通過する
-        m.vx += (Math.random() - 0.5) * 0.004;
-        m.vy += (Math.random() - 0.5) * 0.004;
-        m.vz += (Math.random() - 0.5) * 0.004;
+        // 目標点に向かってゆっくりランダム移動する（中心付近も通過する）
+        const dx = m.tx - m.x;
+        const dy = m.ty - m.y;
+        const dz = m.tz - m.z;
+        const distToTarget = Math.sqrt(dx * dx + dy * dy + dz * dz);
 
-        const rBefore = Math.sqrt(m.x * m.x + m.y * m.y + m.z * m.z);
-        const turnStartR = maxRadius * 0.8;
-
-        // 外側へ近づいたら、内側へ戻るよう滑らかに力を加える
-        if (rBefore > turnStartR) {
-          const pushRatio = (rBefore - turnStartR) / (maxRadius * 0.25);
-          const pull = 0.008 * Math.min(2.5, pushRatio);
-          m.vx -= (m.x / rBefore) * pull;
-          m.vy -= (m.y / rBefore) * pull;
-          m.vz -= (m.z / rBefore) * pull;
-        }
-
-        // 速度を一定範囲に抑えてゆっくり浮遊させる
-        const speed = Math.sqrt(m.vx * m.vx + m.vy * m.vy + m.vz * m.vz);
-        const maxSpd = m.baseSpeed * 1.35;
-        const minSpd = m.baseSpeed * 0.55;
-        if (speed > maxSpd) {
-          const scale = maxSpd / speed;
-          m.vx *= scale; m.vy *= scale; m.vz *= scale;
-        } else if (speed > 0.0001 && speed < minSpd) {
-          const scale = minSpd / speed;
-          m.vx *= scale; m.vy *= scale; m.vz *= scale;
+        if (distToTarget < maxRadius * 0.1) {
+          pickRandomTarget(m);
+        } else {
+          const desiredVx = (dx / distToTarget) * m.baseSpeed;
+          const desiredVy = (dy / distToTarget) * m.baseSpeed;
+          const desiredVz = (dz / distToTarget) * m.baseSpeed;
+          m.vx = lerp(m.vx, desiredVx, 0.015);
+          m.vy = lerp(m.vy, desiredVy, 0.015);
+          m.vz = lerp(m.vz, desiredVz, 0.015);
         }
 
         m.x += m.vx;
@@ -1302,34 +1300,29 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
         const edgeRatio = Math.max(0, Math.min(1, r / maxRadius));
         const edgeCurve = edgeRatio * edgeRatio;
 
-        // ランダムな向き変化を常に少しずつ加える（外側ほど弱める）
-        const spinScale = 1 - edgeCurve * 0.85;
+        // 反転していてもそのまま回り続けるための基本回転（外側ほど少し落ち着かせる）
+        const spinScale = 1 - edgeCurve * 0.7;
         m.renderRx += m.vRx * spinScale;
         m.renderRy += m.vRy * spinScale;
         m.renderRz += m.vRz * spinScale;
 
-        // 中心軸付近は向き補正を止め、外側ほど表・裏の近い方で中心を向く
+        // 外側へ近づくにつれて滑らかに「外側向き」へ揃える
         const horiz = Math.sqrt(m.x * m.x + m.z * m.z);
-        if (horiz > maxRadius * 0.14) {
-          const inwardRy = (Math.atan2(-m.x, -m.z) * 180) / Math.PI;
-          const inwardRx = (Math.atan2(m.y, horiz) * 180) / Math.PI;
+        const horizFade = Math.max(0, Math.min(1, horiz / (maxRadius * 0.25)));
+        const followStrength = edgeCurve * horizFade * 0.045;
 
-          // 表向きと裏向き（+180度）のどちらが現在の角度に近いかを判定
-          const diffFront = Math.abs(angleDiff(m.renderRy, inwardRy));
-          const useBack = diffFront > 90;
+        if (followStrength > 0.0005) {
+          const outwardRy = (Math.atan2(m.x, m.z) * 180) / Math.PI;
+          const outwardRx = (Math.atan2(-m.y, horiz) * 180) / Math.PI;
 
-          const targetRy = useBack ? inwardRy + 180 : inwardRy;
-          const targetRx = useBack ? -inwardRx : inwardRx;
+          // 表向きと裏向き（+180度）の近い方を選び、急な反転を防ぐ
+          const useBack = Math.abs(angleDiff(m.renderRy, outwardRy)) > 90;
+          const targetRy = useBack ? outwardRy + 180 : outwardRy;
+          const targetRx = useBack ? -outwardRx : outwardRx;
 
-          const wobbleScale = 1 - edgeCurve * 0.65;
-          const wobbleRx = Math.sin(tNow * 0.00035 + m.phase) * 9 * wobbleScale;
-          const wobbleRy = Math.cos(tNow * 0.0003 + m.phase) * 11 * wobbleScale;
-          const wobbleRz = Math.sin(tNow * 0.00025 + m.phase) * 4 * wobbleScale;
-
-          const followStrength = edgeCurve * 0.055;
-          m.renderRx = lerpAngle(m.renderRx, targetRx + wobbleRx, followStrength);
-          m.renderRy = lerpAngle(m.renderRy, targetRy + wobbleRy, followStrength);
-          m.renderRz = lerpAngle(m.renderRz, wobbleRz, edgeCurve * 0.04);
+          m.renderRy = lerpAngle(m.renderRy, targetRy, followStrength);
+          m.renderRx = lerpAngle(m.renderRx, targetRx, followStrength * 0.7);
+          m.renderRz = lerpAngle(m.renderRz, 0, followStrength * 0.45);
         }
 
         m.currentScale = 1 + Math.sin(tNow * m.pulseFreq + m.phase) * m.pulseAmp;
