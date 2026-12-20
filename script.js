@@ -416,11 +416,118 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
     return result;
   }
 
+  function samplePointInSphere(isSmallCount) {
+    // 3D空間のあらゆる方向へ均等にランダムな方向を作る
+    const u = Math.random() * 2 - 1;
+    const phi = Math.random() * Math.PI * 2;
+    const horizR = Math.sqrt(Math.max(0, 1 - u * u));
+
+    const dirX = Math.cos(phi) * horizR;
+    const dirY = u;
+    const dirZ = Math.sin(phi) * horizR;
+
+    // 3乗根を使うことで、空間全体の密度を均一（内側少・外側多）にする
+    const shellRatio = isSmallCount
+      ? (0.35 + 0.45 * Math.random())
+      : (0.12 + 0.84 * Math.cbrt(Math.random()));
+    const r = maxRadius * shellRatio;
+
+    return { x: dirX * r, y: dirY * r, z: dirZ * r };
+  }
+
+  function pickRandomTarget(memoObj) {
+    const active = getActiveMemos();
+    const candidateCount = active.length > 80 ? 8 : 12;
+
+    let bestPoint = null;
+    let bestMinDistSq = -1;
+
+    // 複数のランダムな候補点から、他のメモと最も距離が離れた（空いている）場所を選ぶ
+    for (let c = 0; c < candidateCount; c++) {
+      const pt = samplePointInSphere(active.length <= 3);
+      let minDistSq = Infinity;
+
+      for (let j = 0; j < active.length; j++) {
+        const other = active[j];
+        if (other === memoObj) continue;
+
+        const dx = pt.x - other.x;
+        const dy = pt.y - other.y;
+        const dz = pt.z - other.z;
+        const dSq = dx * dx + dy * dy + dz * dz;
+        if (dSq < minDistSq) minDistSq = dSq;
+      }
+
+      if (minDistSq > bestMinDistSq) {
+        bestMinDistSq = minDistSq;
+        bestPoint = pt;
+      }
+    }
+
+    if (bestPoint) {
+      memoObj.tx = bestPoint.x;
+      memoObj.ty = bestPoint.y;
+      memoObj.tz = bestPoint.z;
+    }
+  }
+
+  function distributeEvenly(snapImmediate = false) {
+    const active = getActiveMemos();
+    const total = active.length;
+    if (total === 0) return;
+
+    const placed = [];
+    const candidateCount = total > 80 ? 8 : 12;
+
+    for (let i = 0; i < total; i++) {
+      const m = active[i];
+      let bestPoint = null;
+      let bestMinDistSq = -1;
+
+      for (let c = 0; c < candidateCount; c++) {
+        const pt = samplePointInSphere(total <= 3);
+        if (placed.length === 0) {
+          bestPoint = pt;
+          break;
+        }
+        let minDistSq = Infinity;
+        for (let j = 0; j < placed.length; j++) {
+          const p = placed[j];
+          const dx = pt.x - p.x;
+          const dy = pt.y - p.y;
+          const dz = pt.z - p.z;
+          const dSq = dx * dx + dy * dy + dz * dz;
+          if (dSq < minDistSq) minDistSq = dSq;
+        }
+        if (minDistSq > bestMinDistSq) {
+          bestMinDistSq = minDistSq;
+          bestPoint = pt;
+        }
+      }
+
+      placed.push(bestPoint);
+      m.bx = bestPoint.x;
+      m.by = bestPoint.y;
+      m.bz = bestPoint.z;
+
+      if (snapImmediate) {
+        m.x = m.bx;
+        m.y = m.by;
+        m.z = m.bz;
+      }
+    }
+
+    for (let i = 0; i < total; i++) {
+      pickRandomTarget(active[i]);
+    }
+  }
+
   function moveMemoToTrash(memoObj) {
     if (!memoObj) return;
     if (focusedMemo === memoObj) clearFocus();
     memoObj.trashed = true;
     memoObj.el.classList.add('trashed');
+    distributeEvenly(false);
     saveMemos();
     updateUI();
   }
@@ -429,6 +536,7 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
     if (!memoObj) return;
     memoObj.trashed = false;
     memoObj.el.classList.remove('trashed');
+    distributeEvenly(false);
     saveMemos();
     updateUI();
   }
@@ -439,6 +547,7 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
     memoObj.el.remove();
     const idx = memos.indexOf(memoObj);
     if (idx > -1) memos.splice(idx, 1);
+    distributeEvenly(false);
     saveMemos();
     updateUI();
   }
@@ -979,6 +1088,7 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
       }
     });
     folders = folders.filter((f) => !delIds.includes(f.id));
+    distributeEvenly(false);
     saveFolders();
     saveMemos();
     pendingDeleteFolderId = null;
@@ -1132,6 +1242,9 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
       memos[i].x *= ratio;
       memos[i].y *= ratio;
       memos[i].z *= ratio;
+      memos[i].bx *= ratio;
+      memos[i].by *= ratio;
+      memos[i].bz *= ratio;
       memos[i].tx *= ratio;
       memos[i].ty *= ratio;
       memos[i].tz *= ratio;
@@ -1180,6 +1293,8 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
     focusedMemo.el.classList.remove('focused', 'hidden-focused');
     focusedMemo.lastOpacity = '';
     focusedMemo.lastZIndex = '';
+    focusedMemo.lastFilter = '';
+    focusedMemo.el.style.filter = '';
     focusedMemo = null;
     document.body.classList.remove('is-focused');
     closeFocusBtn.style.display = 'none';
@@ -1188,7 +1303,11 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
     hintEl.style.opacity = '1';
     showViewMode();
     detailOverlay.scrollTop = 0;
-    for (let i = 0; i < memos.length; i++) memos[i].el.classList.remove('dimmed');
+    for (let i = 0; i < memos.length; i++) {
+      memos[i].el.classList.remove('dimmed');
+      memos[i].el.style.filter = '';
+      memos[i].lastFilter = '';
+    }
   }
 
   function setFocus(memoObj) {
@@ -1198,6 +1317,8 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
     focusedMemo = memoObj;
     document.body.classList.add('is-focused');
     memoObj.el.classList.add('focused');
+    memoObj.el.style.filter = '';
+    memoObj.lastFilter = '';
     closeFocusBtn.style.display = 'block';
     inputArea.classList.add('hidden-during-focus');
     hintEl.style.opacity = '0';
@@ -1208,18 +1329,12 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
     detailBookmarkBtn.classList.toggle('bookmarked', memoObj.bookmarked);
 
     for (let i = 0; i < memos.length; i++) {
-      if (memos[i] !== memoObj) memos[i].el.classList.add('dimmed');
+      if (memos[i] !== memoObj) {
+        memos[i].el.style.filter = '';
+        memos[i].lastFilter = '';
+        memos[i].el.classList.add('dimmed');
+      }
     }
-  }
-
-  function pickRandomTarget(memoObj) {
-    const theta = Math.random() * Math.PI * 2;
-    const phi = Math.acos(2 * Math.random() - 1);
-    // 半径58%〜100%に分布させ、中心に寄りすぎず球体の輪郭を明確にする
-    const r = maxRadius * (0.58 + 0.42 * Math.pow(Math.random(), 0.45));
-    memoObj.tx = r * Math.sin(phi) * Math.cos(theta);
-    memoObj.ty = r * Math.cos(phi);
-    memoObj.tz = r * Math.sin(phi) * Math.sin(theta);
   }
 
   function createMemo(text, detail = '', bookmarked = false, folderId = null, trashed = false, skipSave = false) {
@@ -1228,13 +1343,6 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
     el.textContent = text;
     sphere.appendChild(el);
 
-    const theta = Math.random() * Math.PI * 2;
-    const phi = Math.acos(2 * Math.random() - 1);
-    const r = maxRadius * (0.58 + 0.42 * Math.pow(Math.random(), 0.45));
-    const x = r * Math.sin(phi) * Math.cos(theta);
-    const y = r * Math.cos(phi);
-    const z = r * Math.sin(phi) * Math.sin(theta);
-
     const memoObj = {
       text: text,
       detail: detail,
@@ -1242,34 +1350,38 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
       folderId: folderId || null,
       trashed: Boolean(trashed),
       el: el,
-      x: x,
-      y: y,
-      z: z,
+      x: 0,
+      y: 0,
+      z: 0,
+      bx: 0,
+      by: 0,
+      bz: 0,
       tx: 0,
       ty: 0,
       tz: 0,
       vx: 0,
       vy: 0,
       vz: 0,
-      baseSpeed: 0.24 + Math.random() * 0.22,
+      baseSpeed: 0.14 + Math.random() * 0.36,
       phase: Math.random() * Math.PI * 2,
       renderRx: (Math.random() - 0.5) * 40,
       renderRy: Math.random() * 360,
       renderRz: (Math.random() - 0.5) * 16,
       pulseAmp: 0.04 + Math.random() * 0.05,
       pulseFreq: 0.0003 + Math.random() * 0.0006,
-      vRx: (Math.random() - 0.5) * 0.14,
-      vRy: (Math.random() - 0.5) * 0.2,
-      vRz: (Math.random() - 0.5) * 0.08,
       currentScale: 1,
       lastOpacity: '',
-      lastZIndex: ''
+      lastZIndex: '',
+      lastFilter: ''
     };
-
-    pickRandomTarget(memoObj);
 
     el.addEventListener('click', (e) => {
       e.stopPropagation();
+      if (sidebar.classList.contains('open')) {
+        inlineFolderMode = null;
+        sidebar.classList.remove('open');
+        return;
+      }
       if (!dragMoved && !memoObj.trashed && !searchBarOverlay.classList.contains('open')) {
         setFocus(memoObj);
       }
@@ -1282,6 +1394,7 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
         memos.pop();
         return false;
       }
+      distributeEvenly(false);
     }
     updateUI();
     return true;
@@ -1317,6 +1430,7 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
         createMemo(item.text, item.detail || '', Boolean(item.bookmarked), item.folderId || null, Boolean(item.trashed), true);
       }
     });
+    distributeEvenly(true);
   }
   applyLanguage();
 
@@ -1335,6 +1449,18 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
   function animate(time) {
     const tNow = typeof time === 'number' ? time : performance.now();
 
+    // 視点の回転角を反映した本当の奥行き（viewZ）を計算するための sin / cos
+    const radY = (camRy * Math.PI) / 180;
+    const radX = (camRx * Math.PI) / 180;
+    const cosY = Math.cos(radY);
+    const sinY = Math.sin(radY);
+    const cosX = Math.cos(radX);
+    const sinX = Math.sin(radX);
+
+    const outerLimit = maxRadius * 0.97;
+    const minGap = maxRadius * 0.22;
+    const minGapSq = minGap * minGap;
+
     for (let i = 0; i < memos.length; i++) {
       const m = memos[i];
       if (m.trashed) continue;
@@ -1345,35 +1471,63 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
         const dz = m.tz - m.z;
         const distToTarget = Math.sqrt(dx * dx + dy * dy + dz * dz);
 
-        if (distToTarget < maxRadius * 0.12) {
+        if (distToTarget < maxRadius * 0.04) {
           pickRandomTarget(m);
         } else {
           const desiredVx = (dx / distToTarget) * m.baseSpeed;
           const desiredVy = (dy / distToTarget) * m.baseSpeed;
           const desiredVz = (dz / distToTarget) * m.baseSpeed;
-          m.vx = lerp(m.vx, desiredVx, 0.015);
-          m.vy = lerp(m.vy, desiredVy, 0.015);
-          m.vz = lerp(m.vz, desiredVz, 0.015);
+          m.vx = lerp(m.vx, desiredVx, 0.02);
+          m.vy = lerp(m.vy, desiredVy, 0.02);
+          m.vz = lerp(m.vz, desiredVz, 0.02);
+        }
+
+        // 他のメモに近づきすぎたら、反対方向へ軽く避ける（反発力）
+        for (let j = 0; j < memos.length; j++) {
+          const other = memos[j];
+          if (other === m || other.trashed) continue;
+          const rx = m.x - other.x;
+          const ry = m.y - other.y;
+          const rz = m.z - other.z;
+          const distSq = rx * rx + ry * ry + rz * rz;
+          if (distSq > 0.001 && distSq < minGapSq) {
+            const dist = Math.sqrt(distSq);
+            const push = ((minGap - dist) / minGap) * 0.04;
+            m.vx += (rx / dist) * push;
+            m.vy += (ry / dist) * push;
+            m.vz += (rz / dist) * push;
+          }
         }
 
         m.x += m.vx;
         m.y += m.vy;
         m.z += m.vz;
 
-        const r = Math.sqrt(m.x * m.x + m.y * m.y + m.z * m.z);
+        // 外側の輪郭がでこぼこしないよう、外周を超えた分を滑らかに球面上へ引き戻す
+        let r = Math.sqrt(m.x * m.x + m.y * m.y + m.z * m.z);
+        if (r > outerLimit) {
+          const pull = outerLimit / r;
+          m.x = lerp(m.x, m.x * pull, 0.18);
+          m.y = lerp(m.y, m.y * pull, 0.18);
+          m.z = lerp(m.z, m.z * pull, 0.18);
+          r = Math.sqrt(m.x * m.x + m.y * m.y + m.z * m.z);
+        }
+
         const edgeRatio = Math.max(0, Math.min(1, r / maxRadius));
-        const edgeCurve = edgeRatio * edgeRatio;
 
-        const spinScale = 1 - edgeCurve * 0.7;
-        m.renderRx += m.vRx * spinScale;
-        m.renderRy += m.vRy * spinScale;
-        m.renderRz += m.vRz * spinScale;
+        // 中心付近（0.42以下）は回転させず、外側ではS字カーブ（smoothstep）で滑らかに外を向かせる
+        const rawOuter = Math.max(0, Math.min(1, (edgeRatio - 0.42) / 0.54));
+        const smoothOuter = rawOuter * rawOuter * (3 - 2 * rawOuter);
+        const followStrength = smoothOuter * 0.065;
 
-        const horiz = Math.sqrt(m.x * m.x + m.z * m.z);
-        const horizFade = Math.max(0, Math.min(1, horiz / (maxRadius * 0.25)));
-        const followStrength = edgeCurve * horizFade * 0.045;
+        if (followStrength > 0.0001) {
+          const horiz = Math.sqrt(m.x * m.x + m.z * m.z);
+          const horizRatio = horiz / maxRadius;
 
-        if (followStrength > 0.0005) {
+          // 上から見た中心（北極・南極付近）では横の角度が急反転するため、横回転（renderRy）にブレーキをかける
+          const rawHoriz = Math.max(0, Math.min(1, (horizRatio - 0.22) / 0.33));
+          const horizFade = rawHoriz * rawHoriz * (3 - 2 * rawHoriz);
+
           const outwardRy = (Math.atan2(m.x, m.z) * 180) / Math.PI;
           const outwardRx = (Math.atan2(-m.y, horiz) * 180) / Math.PI;
 
@@ -1381,9 +1535,13 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
           const targetRy = useBack ? outwardRy + 180 : outwardRy;
           const targetRx = useBack ? -outwardRx : outwardRx;
 
-          m.renderRy = lerpAngle(m.renderRy, targetRy, followStrength);
-          m.renderRx = lerpAngle(m.renderRx, targetRx, followStrength * 0.7);
-          m.renderRz = lerpAngle(m.renderRz, 0, followStrength * 0.45);
+          const ryStrength = followStrength * horizFade;
+          if (ryStrength > 0.0001) {
+            m.renderRy = lerpAngle(m.renderRy, targetRy, ryStrength);
+          }
+
+          m.renderRx = lerpAngle(m.renderRx, targetRx, followStrength * 0.75);
+          m.renderRz = lerpAngle(m.renderRz, 0, followStrength * 0.55);
         }
 
         m.currentScale = 1 + Math.sin(tNow * m.pulseFreq + m.phase) * m.pulseAmp;
@@ -1391,8 +1549,11 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
 
       m.el.style.transform = `translate3d(${m.x}px, ${m.y}px, ${m.z}px) rotateY(${m.renderRy}deg) rotateX(${m.renderRx}deg) rotateZ(${m.renderRz}deg) scale(${m.currentScale})`;
 
-      // 値が変化したときだけ zIndex と opacity を書き換えて描画負荷を抑える
-      const nextZ = m === focusedMemo ? '999' : String(Math.round(m.z + maxRadius + 10));
+      // 回転後のカメラから見た奥行き viewZ を算出（rotateY → rotateX）
+      const z1 = -m.x * sinY + m.z * cosY;
+      const viewZ = m.y * sinX + z1 * cosX;
+
+      const nextZ = m === focusedMemo ? '999' : String(Math.round(viewZ + maxRadius + 10));
       if (m.lastZIndex !== nextZ) {
         m.el.style.zIndex = nextZ;
         m.lastZIndex = nextZ;
@@ -1404,12 +1565,33 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
           m.lastOpacity = '1';
         }
       } else {
-        const normalizedZ = (m.z + maxRadius) / (maxRadius * 2);
-        const baseOpacity = 0.25 + Math.max(0, Math.min(1, normalizedZ)) * 0.75;
+        // 奥(-maxRadius) = 0.0、中心(0) = 0.5、手前(+maxRadius) = 1.0 に変換
+        const normalizedZ = Math.max(0, Math.min(1, (viewZ + maxRadius) / (maxRadius * 2)));
+
+        // 手前側（0.55より手前）ははっきり 1.00 で表示し、奥側だけを段階的に薄くする
+        let baseOpacity = 1.0;
+        if (normalizedZ < 0.55) {
+          const backRatio = normalizedZ / 0.55;
+          baseOpacity = 0.12 + backRatio * backRatio * 0.88;
+        }
+
         const nextOpacity = (focusedMemo ? baseOpacity * 0.22 : baseOpacity).toFixed(2);
         if (m.lastOpacity !== nextOpacity) {
           m.el.style.opacity = nextOpacity;
           m.lastOpacity = nextOpacity;
+        }
+
+        // 手前側はぼかしなし、奥側だけ段階的にぼかす
+        if (!focusedMemo) {
+          let nextFilter = 'none';
+          if (normalizedZ < 0.25) nextFilter = 'blur(2.8px)';
+          else if (normalizedZ < 0.40) nextFilter = 'blur(1.6px)';
+          else if (normalizedZ < 0.50) nextFilter = 'blur(0.8px)';
+
+          if (m.lastFilter !== nextFilter) {
+            m.el.style.filter = nextFilter;
+            m.lastFilter = nextFilter;
+          }
         }
       }
     }
@@ -1509,6 +1691,11 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
   });
 
   document.addEventListener('click', (e) => {
+    if (sidebar.classList.contains('open') && !e.target.closest('#sidebar') && !e.target.closest('#toggleSidebarBtn')) {
+      inlineFolderMode = null;
+      sidebar.classList.remove('open');
+      return;
+    }
     if (isInteractiveUI(e.target)) return;
     if (!dragMoved && focusedMemo) clearFocus();
   });
