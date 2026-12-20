@@ -64,7 +64,7 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
   const STORAGE_KEY = 'sphere_memos_v1';
   const FOLDER_KEY = 'sphere_folders_v1';
   const LANG_KEY = 'sphere_lang_v1';
-  const MAX_MEMOS = 100;
+  const MAX_MEMOS = 200;
   const MAX_DETAIL = 10000;
 
   const I18N = {
@@ -94,7 +94,10 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
       closeFocus: '元の空間に戻る',
       emptyMsg: 'メモを浮かばせる',
       memoPlaceholder: 'メモを入力...',
-      memoFullPlaceholder: '上限（100個）に達しました',
+      memoFullPlaceholder: '上限（200個）に達しました',
+      memoLimitAlert: 'メモの上限（200個）に達しています。不要なメモを削除してから追加してください。',
+      storageQuotaAlert: 'ブラウザの保存容量がいっぱいになったため保存できませんでした。不要なメモを完全削除するか、詳細の文字数を減らしてください。',
+      storageErrorAlert: 'データの保存中にエラーが発生しました。',
       detailPlaceholder: '詳細を入力（最大10000文字）...',
       editTitlePlaceholder: 'タイトルを入力...',
       openDetailInput: '＋詳細を書く',
@@ -139,7 +142,10 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
       closeFocus: 'Back to space',
       emptyMsg: 'Float your first memo',
       memoPlaceholder: 'Enter a memo...',
-      memoFullPlaceholder: 'Limit reached (100)',
+      memoFullPlaceholder: 'Limit reached (200)',
+      memoLimitAlert: 'You have reached the limit of 200 memos. Please delete old memos before adding more.',
+      storageQuotaAlert: 'Browser storage is full and could not save your data. Please permanently delete unused memos or shorten details.',
+      storageErrorAlert: 'An error occurred while saving your data.',
       detailPlaceholder: 'Enter detail (up to 10,000 chars)...',
       editTitlePlaceholder: 'Enter title...',
       openDetailInput: '+ Detail',
@@ -184,7 +190,10 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
       closeFocus: '返回星空',
       emptyMsg: '添加第一条悬浮备忘录',
       memoPlaceholder: '输入备忘录...',
-      memoFullPlaceholder: '已达上限（100条）',
+      memoFullPlaceholder: '已达上限（200条）',
+      memoLimitAlert: '已达到200条备忘录的上限。请删除不需要的备忘录后再添加。',
+      storageQuotaAlert: '浏览器存储空间已满，无法保存数据。请彻底删除不需要的备忘录或减少详情字数。',
+      storageErrorAlert: '保存数据时发生错误。',
       detailPlaceholder: '输入详情（最多10000字）...',
       editTitlePlaceholder: '输入标题...',
       openDetailInput: '＋写详情',
@@ -318,6 +327,17 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
     return prefix + '_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
   }
 
+  function isQuotaError(err) {
+    return Boolean(
+      err && (
+        err.name === 'QuotaExceededError' ||
+        err.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+        err.code === 22 ||
+        err.code === 1014
+      )
+    );
+  }
+
   function saveMemos() {
     try {
       const data = memos.map((m) => ({
@@ -328,16 +348,30 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
         trashed: Boolean(m.trashed)
       }));
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      return true;
     } catch (err) {
       console.error('Save error:', err);
+      if (isQuotaError(err)) {
+        alert(t('storageQuotaAlert'));
+      } else {
+        alert(t('storageErrorAlert'));
+      }
+      return false;
     }
   }
 
   function saveFolders() {
     try {
       localStorage.setItem(FOLDER_KEY, JSON.stringify(folders));
+      return true;
     } catch (err) {
       console.error('Folder save error:', err);
+      if (isQuotaError(err)) {
+        alert(t('storageQuotaAlert'));
+      } else {
+        alert(t('storageErrorAlert'));
+      }
+      return false;
     }
   }
 
@@ -513,7 +547,6 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
           it.settled = true;
           it.el.style.animationDelay = `${(it.index % 5) * 0.35}s`;
           it.el.classList.add('settled');
-          // 飛行完了後にスクロール可能領域へ移動させる
           if (searchResultsLayer) {
             searchResultsLayer.appendChild(it.el);
           }
@@ -1052,11 +1085,20 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
     if (!focusedMemo) return;
     const newTitle = editTitleInput.value.trim();
     if (newTitle === '') return;
+
+    const prevTitle = focusedMemo.text;
+    const prevDetail = focusedMemo.detail;
+
     focusedMemo.text = newTitle;
     focusedMemo.detail = editBodyInput.value.slice(0, MAX_DETAIL);
+    if (!saveMemos()) {
+      focusedMemo.text = prevTitle;
+      focusedMemo.detail = prevDetail;
+      return;
+    }
+
     focusedMemo.el.textContent = newTitle;
     updateDetailUI(focusedMemo);
-    saveMemos();
     renderFolderTree();
     showViewMode();
   });
@@ -1083,7 +1125,6 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
 
   function updateSphereSize() {
     const minSide = Math.min(window.innerWidth, window.innerHeight);
-    // 画面サイズに合わせて球体をより大きく広げる（最大820px）
     const newRadius = Math.max(180, Math.min(820, minSide * 0.56));
     const ratio = maxRadius > 0 ? newRadius / maxRadius : 1;
     maxRadius = newRadius;
@@ -1137,6 +1178,8 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
     rotateY = camRy;
     rotSpeedFactor = 0;
     focusedMemo.el.classList.remove('focused', 'hidden-focused');
+    focusedMemo.lastOpacity = '';
+    focusedMemo.lastZIndex = '';
     focusedMemo = null;
     document.body.classList.remove('is-focused');
     closeFocusBtn.style.display = 'none';
@@ -1172,8 +1215,8 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
   function pickRandomTarget(memoObj) {
     const theta = Math.random() * Math.PI * 2;
     const phi = Math.acos(2 * Math.random() - 1);
-    // 中心に寄りすぎず、外周にも張り付かないバランスで目標点を決める
-    const r = Math.pow(Math.random(), 0.65) * maxRadius * 0.96;
+    // 半径58%〜100%に分布させ、中心に寄りすぎず球体の輪郭を明確にする
+    const r = maxRadius * (0.58 + 0.42 * Math.pow(Math.random(), 0.45));
     memoObj.tx = r * Math.sin(phi) * Math.cos(theta);
     memoObj.ty = r * Math.cos(phi);
     memoObj.tz = r * Math.sin(phi) * Math.sin(theta);
@@ -1187,7 +1230,7 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
 
     const theta = Math.random() * Math.PI * 2;
     const phi = Math.acos(2 * Math.random() - 1);
-    const r = Math.pow(Math.random(), 0.65) * maxRadius * 0.92;
+    const r = maxRadius * (0.58 + 0.42 * Math.pow(Math.random(), 0.45));
     const x = r * Math.sin(phi) * Math.cos(theta);
     const y = r * Math.cos(phi);
     const z = r * Math.sin(phi) * Math.sin(theta);
@@ -1218,7 +1261,9 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
       vRx: (Math.random() - 0.5) * 0.14,
       vRy: (Math.random() - 0.5) * 0.2,
       vRz: (Math.random() - 0.5) * 0.08,
-      currentScale: 1
+      currentScale: 1,
+      lastOpacity: '',
+      lastZIndex: ''
     };
 
     pickRandomTarget(memoObj);
@@ -1231,16 +1276,26 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
     });
 
     memos.push(memoObj);
-    if (!skipSave) saveMemos();
+    if (!skipSave) {
+      if (!saveMemos()) {
+        el.remove();
+        memos.pop();
+        return false;
+      }
+    }
     updateUI();
+    return true;
   }
 
   function addMemo() {
-    if (getActiveMemos().length >= MAX_MEMOS) return;
+    if (getActiveMemos().length >= MAX_MEMOS) {
+      alert(t('memoLimitAlert'));
+      return;
+    }
     const text = memoInput.value.trim();
     if (text === '') return;
     const detail = detailInput.value.slice(0, MAX_DETAIL);
-    createMemo(text, detail, false, null, false);
+    if (!createMemo(text, detail, false, null, false)) return;
     memoInput.value = '';
     detailInput.value = '';
     detailCount.textContent = '0';
@@ -1309,13 +1364,11 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
         const edgeRatio = Math.max(0, Math.min(1, r / maxRadius));
         const edgeCurve = edgeRatio * edgeRatio;
 
-        // 反転していてもそのまま回り続けるための基本回転
         const spinScale = 1 - edgeCurve * 0.7;
         m.renderRx += m.vRx * spinScale;
         m.renderRy += m.vRy * spinScale;
         m.renderRz += m.vRz * spinScale;
 
-        // 外側へ近づくにつれて滑らかに「外側向き」へ揃える
         const horiz = Math.sqrt(m.x * m.x + m.z * m.z);
         const horizFade = Math.max(0, Math.min(1, horiz / (maxRadius * 0.25)));
         const followStrength = edgeCurve * horizFade * 0.045;
@@ -1324,7 +1377,6 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
           const outwardRy = (Math.atan2(m.x, m.z) * 180) / Math.PI;
           const outwardRx = (Math.atan2(-m.y, horiz) * 180) / Math.PI;
 
-          // 表向きと裏向き（+180度）の近い方を選び、急な反転を防ぐ
           const useBack = Math.abs(angleDiff(m.renderRy, outwardRy)) > 90;
           const targetRy = useBack ? outwardRy + 180 : outwardRy;
           const targetRx = useBack ? -outwardRx : outwardRx;
@@ -1338,14 +1390,27 @@ if (!memoInput || !addBtn || !sphere || !starCanvas || !sidebar || !folderTree) 
       }
 
       m.el.style.transform = `translate3d(${m.x}px, ${m.y}px, ${m.z}px) rotateY(${m.renderRy}deg) rotateX(${m.renderRx}deg) rotateZ(${m.renderRz}deg) scale(${m.currentScale})`;
-      m.el.style.zIndex = m === focusedMemo ? '999' : String(Math.round(m.z + maxRadius + 10));
+
+      // 値が変化したときだけ zIndex と opacity を書き換えて描画負荷を抑える
+      const nextZ = m === focusedMemo ? '999' : String(Math.round(m.z + maxRadius + 10));
+      if (m.lastZIndex !== nextZ) {
+        m.el.style.zIndex = nextZ;
+        m.lastZIndex = nextZ;
+      }
 
       if (m === focusedMemo) {
-        if (!m.el.classList.contains('hidden-focused')) m.el.style.opacity = '1';
+        if (!m.el.classList.contains('hidden-focused') && m.lastOpacity !== '1') {
+          m.el.style.opacity = '1';
+          m.lastOpacity = '1';
+        }
       } else {
         const normalizedZ = (m.z + maxRadius) / (maxRadius * 2);
         const baseOpacity = 0.25 + Math.max(0, Math.min(1, normalizedZ)) * 0.75;
-        m.el.style.opacity = focusedMemo ? (baseOpacity * 0.22).toFixed(2) : baseOpacity.toFixed(2);
+        const nextOpacity = (focusedMemo ? baseOpacity * 0.22 : baseOpacity).toFixed(2);
+        if (m.lastOpacity !== nextOpacity) {
+          m.el.style.opacity = nextOpacity;
+          m.lastOpacity = nextOpacity;
+        }
       }
     }
 

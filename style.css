@@ -81,7 +81,6 @@ body {
 #searchTriggerBtn:hover { background: rgba(56, 189, 248, 0.25); }
 #searchTriggerBtn.hidden { opacity: 0; pointer-events: none; transform: scale(0.85); }
 
-/* ズーム中・検索中は他の操作を一時無効化（単一手順） */
 body.is-focused #toggleSidebarBtn,
 body.is-focused #topRightControls,
 body.is-searching #toggleSidebarBtn,
@@ -90,7 +89,6 @@ body.is-searching #langSelect {
   pointer-events: none;
 }
 
-/* 検索時は下部入力欄・案内文・背景空間にぼかしをかける */
 body.is-searching .input-area,
 body.is-searching #hint,
 body.is-searching #emptyMessage {
@@ -169,7 +167,6 @@ body.is-searching .scene {
 
 #closeSearchBtn:hover { color: #fff; }
 
-/* 検索結果を縦スクロール可能にする領域 */
 #searchResultsLayer {
   position: relative;
   width: 100%;
@@ -206,7 +203,7 @@ body.is-searching .scene {
   font-size: 16px;
   font-weight: 500;
   letter-spacing: 0.04em;
-  text-shadow: 0 0 12px rgba(56, 189, 248, 0.75), 0 0 4px rgba(0, 0, 0, 0.95);
+  text-shadow: 0 0 8px rgba(56, 189, 248, 0.65);
   cursor: pointer;
   white-space: nowrap;
   max-width: min(460px, 86vw);
@@ -218,7 +215,6 @@ body.is-searching .scene {
 
 .flying-result-item:hover { color: #7dd3fc; }
 
-/* 飛行完了後にスクロール領域の中へ収まった状態 */
 .flying-result-item.settled {
   position: relative;
   left: auto !important;
@@ -252,21 +248,33 @@ body.is-searching .scene {
 
 .sidebar-header {
   display: flex;
+  flex-wrap: nowrap;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   padding-bottom: 8px;
   border-bottom: 1px solid rgba(125, 211, 252, 0.2);
 }
 
-.sidebar-title { font-size: 14px; font-weight: 600; color: #7dd3fc; }
+.sidebar-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #7dd3fc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
 
 #closeSidebarBtn {
   background: none;
   border: none;
   color: rgba(255, 255, 255, 0.7);
   font-size: 22px;
+  line-height: 1;
   cursor: pointer;
   padding: 2px 8px;
+  flex-shrink: 0;
 }
 
 .sidebar-controls { display: flex; gap: 6px; }
@@ -838,7 +846,7 @@ body.is-searching .scene {
   font-weight: 500;
   letter-spacing: 0.04em;
   color: #f8fafc;
-  text-shadow: 0 0 10px rgba(125, 211, 252, 0.65), 0 0 4px rgba(0, 0, 0, 0.9);
+  text-shadow: 0 0 6px rgba(125, 211, 252, 0.55);
   cursor: pointer;
   transform-origin: center;
   left: -50%;
@@ -847,12 +855,13 @@ body.is-searching .scene {
   -webkit-backface-visibility: visible;
   transform-style: flat;
   pointer-events: auto;
-  transition: color 0.25s, text-shadow 0.25s, filter 0.45s, opacity 0.6s ease;
+  will-change: transform;
+  transition: color 0.25s, text-shadow 0.25s, filter 0.45s;
 }
 
 .memo-item:hover {
   color: #7dd3fc;
-  text-shadow: 0 0 18px rgba(125, 211, 252, 0.95), 0 0 6px rgba(0, 0, 0, 0.9);
+  text-shadow: 0 0 16px rgba(125, 211, 252, 0.95), 0 0 6px rgba(0, 0, 0, 0.9);
 }
 
 .memo-item.dimmed { filter: blur(3px); pointer-events: none; }
